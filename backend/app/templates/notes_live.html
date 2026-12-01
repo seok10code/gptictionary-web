@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block content %}
 <link rel="stylesheet" href="/static/css/note-document.css?v=4">
-<link rel="stylesheet" href="/static/css/note-topic-map.css?v=6">
+<link rel="stylesheet" href="/static/css/note-topic-map.css?v=7">
 <section class="nd-index nm-index" aria-labelledby="nm-title">
   <header class="nd-header nm-header">
     <p class="nd-category">MY ENGLISH ARCHIVE</p>
@@ -56,8 +56,17 @@
     </select>
     <button type="submit">검색</button>
   </form>
-  {% if subject_filter is not none %}
-  <p class="nm-active-scope">{{ subject_filter or '기타 주제' }}{% if tag %} · {{ tag }}{% endif %}
+  {% set visible_tags = cards | map(attribute='filter_tags') | sum(start=[]) | unique | list %}
+  {% if visible_tags %}
+  <nav class="nm-tag-toolbar" aria-label="영어 노트 태그">
+    <strong>태그</strong>
+    {% for label in visible_tags[:12] %}
+    <a href="{{ url(tag=label, page=1) }}"{% if tag == label %} aria-current="true"{% endif %}>{{ label }}</a>
+    {% endfor %}
+  </nav>
+  {% endif %}
+  {% if tag or subject_filter is not none %}
+  <p class="nm-active-scope">{% if subject_filter is not none %}{{ subject_filter or '기타 주제' }}{% if tag %} · {% endif %}{% endif %}{{ tag }}
     <a href="{{ url(subject=none, tag='', page=1) }}">필터 해제</a>
   </p>
   {% endif %}
