@@ -203,8 +203,9 @@ async def process(factory,job_id,token):
         metadata = await asyncio.to_thread(editor.describe_mobile_study, answer)
         heartbeat(factory, job_id, token)
         word = metadata.vocabulary
-        if word and target_kind(word) == 'lexical' and re.search(
-            r'(?<![a-z])' + re.escape(word) + r'(?![a-z])', answer, re.I
+        quote = metadata.vocabulary_quote or word
+        if word and quote and target_kind(word) == 'lexical' and target_kind(quote) == 'lexical' and re.search(
+            r"(?<![a-z'’-])" + re.escape(quote) + r"(?![a-z'’-])", answer, re.I
         ):
             entry = AutoWord(source_id=turn['source_id'], vocabulary=word,
                 requested_meaning=metadata.meaning, requested_part_of_speech=metadata.part_of_speech,

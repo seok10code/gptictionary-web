@@ -1106,35 +1106,75 @@ button:hover {
 
 .mobile-bottom-nav { display: none; }
 @media (max-width: 900px) {
-    body:has(> .mobile-bottom-nav) > .content {
-        padding-bottom: calc(76px + env(safe-area-inset-bottom)) !important;
+    body > .sidebar,
+    .mobile-bottom-nav {
+        transition: transform .2s ease;
     }
+
+    body:has(.nd-index, .nd-page) > .sidebar {
+        padding-block: 6px !important;
+    }
+
+    .mobile-nav-hidden > .sidebar:not(.open):not(:focus-within) {
+        transform: translateY(-101%);
+    }
+
+    .mobile-nav-hidden > .mobile-bottom-nav:not(:focus-within) {
+        transform: translateY(calc(100% + env(safe-area-inset-bottom) + 12px));
+    }
+
+    body:has(> .mobile-bottom-nav) > .content {
+        padding-bottom: calc(80px + env(safe-area-inset-bottom)) !important;
+    }
+
     .mobile-bottom-nav {
         position: fixed;
-        inset: auto 0 0;
+        inset: auto 0 calc(8px + env(safe-area-inset-bottom));
+        width: min(calc(100% - 24px), 360px);
+        margin-inline: auto;
         z-index: 35;
         display: grid;
         grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: .35rem;
-        padding: .45rem .6rem calc(.45rem + env(safe-area-inset-bottom));
-        background: #111a2b;
-        border-top: 1px solid #34445a;
-    }
-    .mobile-bottom-nav a {
-        display: grid;
-        place-items: center;
-        min-height: 44px;
+        gap: 4px;
+        padding: 4px;
+        background: rgb(18 28 45 / 94%);
         border: 1px solid #34445a;
-        border-radius: 8px;
-        background: #1b293d;
-        color: #e6edf6;
-        font-size: .875rem;
+        border-radius: 18px;
+        box-shadow: 0 6px 22px rgb(0 0 0 / 35%);
+        backdrop-filter: blur(14px);
+    }
+
+    .mobile-bottom-nav a {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 2px;
+        min-height: 48px;
+        border-radius: 13px;
+        color: #c5d2e3;
+        font-size: .75rem;
         text-decoration: none;
     }
+
+    .mobile-bottom-nav svg {
+        width: 20px;
+        height: 20px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.7;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
+
     .mobile-bottom-nav a:nth-child(2) {
-        background: #9ddad3;
-        border-color: #9ddad3;
-        color: #102b32;
+        background: #213b44;
+        color: #b7ece5;
         font-weight: 700;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        body > .sidebar,
+        .mobile-bottom-nav { transition: none; }
     }
 }

@@ -89,6 +89,7 @@ class MobileStudyMetadata(Strict):
                      "식당 영어 표현", "비즈니스 영어 표현", "기타 영어 표현", "문장 해석"]
     tags: list[str] = Field(max_length=8)
     vocabulary: str | None
+    vocabulary_quote: str | None
     meaning: str
     part_of_speech: str
 
@@ -100,9 +101,11 @@ def describe_mobile_study(answer):
 태그에는 실제 핵심 영단어·구동사·문법 개념을 각각 짧은 항목으로 적는다. 문법과 어휘가 함께 나오면 둘 다 반영한다.
 문법은 규칙 자체가 학습 목표일 때만, 영어 시제 비교는 시제를 실제로 비교할 때만 선택한다.
 업무 표현은 비즈니스 영어 표현, 상황별 추천이나 여러 일상 표현은 일상 영어 표현에 둔다.
-정의와 용례가 단 하나의 독립 단어 또는 구동사에 집중된 경우만 vocabulary에 원문의 표제어를 적고,
-뜻과 품사를 함께 적는다. 여러 표현, 번역, 문장 교정, 문법 설명, 비교는 vocabulary=null이다.
-단독 어휘의 예문이 여러 개라는 이유로 vocabulary를 비우지 않는다.""", {"answer": answer})
+답변이 단일 어휘의 뜻이나 용례를 설명하면 vocabulary에 사전형, vocabulary_quote에 답변에서 그 어휘를
+가리키는 실제 표기를 그대로 적는다. 활용형이 설명 대상이면 사전형과 실제 표기가 달라도 된다.
+어휘의 활용, 동의어, 여러 뜻과 예문을 덧붙인 설명도 중심 어휘가 하나면 어휘로 분류한다.
+여러 어휘가 각각 독립적인 학습 대상이거나 핵심이 문장 교정·문법 규칙·표현 비교이면 두 값을 null로 둔다.
+어휘인 경우 뜻과 품사도 적는다.""", {"answer": answer})
 
 
 def select_mobile_note(metadata, candidates):
