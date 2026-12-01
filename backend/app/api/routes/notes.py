@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.exc import ProgrammingError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 from backend.app.db.database import get_db
 from backend.app.models.note_source_image import NoteSourceImage
 from backend.app.models.english_note import EnglishNote, NoteSection, NoteSourceLink, NoteSource
@@ -137,11 +137,14 @@ def legacy_tag_note_ids(query, tag):
     normalized = tag_key(tag)
     if not normalized:
         return []
+    # Keep these joins separate from the tables used by note_scope's EXISTS clauses.
+    pair = aliased(NotePairDocument)
+    topic = aliased(AutoTopic)
     rows = query.with_entities(
         EnglishNote.id, EnglishNote.title, EnglishNote.subject, EnglishNote.keywords,
-        NotePairDocument.document, AutoTopic.data,
-    ).outerjoin(NotePairDocument, NotePairDocument.note_id == EnglishNote.id).outerjoin(
-        AutoTopic, (AutoTopic.note_id == EnglishNote.id) & AutoTopic.active.is_(True),
+        pair.document, topic.data,
+    ).outerjoin(pair, pair.note_id == EnglishNote.id).outerjoin(
+        topic, (topic.note_id == EnglishNote.id) & topic.active.is_(True),
     ).filter(
         (func.json_valid(EnglishNote.keywords) == 0)
         | (func.json_length(case(
@@ -150,9 +153,9 @@ def legacy_tag_note_ids(query, tag):
     )
     matched = set()
     for note_id, title, subject, keywords, pair_document, topic_data in rows.yield_per(100):
-        topic = topic_data or {}
-        stored = (((topic.get("plan") or {}).get("note") or {}).get("keywords"))
-        labels = note_filter_tags(title, subject, keywords, pair_document or topic.get("document"), stored)
+        data = topic_data or {}
+        stored = ((data.get("plan") or {}).get("note") or {}).get("keywords")
+        labels = note_filter_tags(title, subject, keywords, pair_document or data.get("document"), stored)
         if any(tag_key(label) == normalized for label in labels):
             matched.add(note_id)
     return sorted(matched)
