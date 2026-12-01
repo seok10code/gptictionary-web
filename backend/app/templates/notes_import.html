@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block content %}
-<link rel="stylesheet" href="/static/css/notes.css?v=1">
+<link rel="stylesheet" href="/static/css/notes.css?v=mono1">
 <div class="en-notes">
 <p><a href="/notes">← 영어 노트</a></p>
 <h1>수집한 원본</h1>
@@ -25,7 +25,7 @@
 
 <section class="en-card" style="margin:24px 0"><h2>대화별 자동 처리</h2>
 <p class="en-muted">변경이 멈춘 뒤 약 45초 대기하고 자동 분석을 시작합니다. 아래는 최근 30개 대화입니다. 처리 후 새로고침해 주세요.</p>
-{% for conv in auto_conversations %}<div style="padding:15px 0;border-bottom:1px solid #314057">
+{% for conv in auto_conversations %}<div style="padding:15px 0;border-bottom:1px solid #3e3e3e">
 <strong>{{ conv.title }}</strong> · {{ auto_statuses.get(conv.status, conv.status) }}
 <p class="en-muted">대화 변경 {{ conv.revision }} · 처리 완료 {{ conv.processed_revision }}</p>
 {% if conv.error %}<p>{{ conv.error }}</p>{% endif %}

@@ -8,7 +8,7 @@ body {
     display: flex;
     min-height: 100vh;
     font-family: Arial, sans-serif;
-    background: #0f172a;
+    background: #111111;
     color: #f9fafb;
 }
 
@@ -17,7 +17,7 @@ body {
 .sidebar {
     width: 240px;
     min-height: 100vh;
-    background: #020617;
+    background: #181818;
     color: white;
     padding: 24px 16px;
     flex-shrink: 0;
@@ -44,7 +44,7 @@ body {
     height: 36px;
     border-radius: 10px;
     border: none;
-    background: #1e293b;
+    background: #262626;
     color: white;
     cursor: pointer;
     font-size: 18px;
@@ -52,14 +52,14 @@ body {
 }
 
 .sidebar-toggle:hover {
-    background: #334155;
+    background: #383838;
 }
 
 .sidebar a {
     display: flex;
     align-items: center;
     gap: 10px;
-    color: #cbd5e1;
+    color: #d4d4d4;
     text-decoration: none;
     padding: 12px 14px;
     margin-bottom: 8px;
@@ -68,7 +68,7 @@ body {
 }
 
 .sidebar a:hover {
-    background: #1e293b;
+    background: #262626;
     color: white;
 }
 
@@ -113,13 +113,13 @@ body {
 }
 
 .page-desc {
-    color: #94a3b8;
+    color: #a3a3a3;
     margin-bottom: 24px;
 }
 
 .card,
 .panel-card {
-    background: #111827;
+    background: #1b1b1b;
     border-radius: 20px;
     padding: 24px;
     border: 1px solid rgba(255, 255, 255, 0.08);
@@ -132,7 +132,7 @@ body {
 
 .muted,
 .empty-text {
-    color: #94a3b8;
+    color: #a3a3a3;
     font-size: 14px;
 }
 
@@ -153,15 +153,15 @@ body {
 .input {
     width: 100%;
     padding: 12px 14px;
-    border: 1px solid #334155;
+    border: 1px solid #383838;
     border-radius: 12px;
     font-size: 15px;
-    background: #020617;
+    background: #181818;
     color: #f9fafb;
 }
 
 .input::placeholder {
-    color: #64748b;
+    color: #929292;
 }
 
 .select-input {
@@ -170,7 +170,7 @@ body {
 
 .input:focus {
     outline: none;
-    border-color: #6366f1;
+    border-color: #555555;
 }
 
 .btn,
@@ -179,7 +179,7 @@ button {
     padding: 12px 18px;
     border: none;
     border-radius: 12px;
-    background: #6366f1;
+    background: #555555;
     color: white;
     font-size: 15px;
     cursor: pointer;
@@ -189,7 +189,7 @@ button {
 
 .btn:hover,
 button:hover {
-    background: #4f46e5;
+    background: #454545;
 }
 
 /* Dashboard */
@@ -202,13 +202,13 @@ button:hover {
 }
 
 .primary-action {
-    background: linear-gradient(135deg, #6366f1, #8b5cf6);
+    background: linear-gradient(135deg, #555555, #717171);
     color: white;
     padding: 12px 18px;
     border-radius: 14px;
     text-decoration: none;
     font-weight: 700;
-    box-shadow: 0 12px 30px rgba(99, 102, 241, 0.35);
+    box-shadow: 0 12px 30px rgba(85, 85, 85, 0.35);
 }
 
 .metric-grid,
@@ -267,12 +267,12 @@ button:hover {
 
 .gradient-blue,
 .stat-card:nth-child(1) {
-    background: linear-gradient(135deg, #2563eb, #06b6d4);
+    background: linear-gradient(135deg, #606060, #939393);
 }
 
 .gradient-purple,
 .stat-card:nth-child(2) {
-    background: linear-gradient(135deg, #7c3aed, #ec4899);
+    background: linear-gradient(135deg, #555555, #ec4899);
 }
 
 .gradient-green,
@@ -305,7 +305,7 @@ button:hover {
 }
 
 .panel-header span {
-    color: #94a3b8;
+    color: #a3a3a3;
     font-size: 13px;
 }
 
@@ -327,7 +327,7 @@ button:hover {
 }
 
 .word-row p {
-    color: #94a3b8;
+    color: #a3a3a3;
     margin-top: 6px;
     line-height: 1.4;
 }
@@ -336,8 +336,8 @@ button:hover {
     height: fit-content;
     padding: 6px 10px;
     border-radius: 999px;
-    background: rgba(99, 102, 241, 0.18);
-    color: #c7d2fe;
+    background: rgba(85, 85, 85, 0.18);
+    color: #d3d3d3;
     font-size: 12px;
     font-weight: 700;
 }
@@ -356,34 +356,34 @@ button:hover {
 }
 
 .word-table th {
-    background: #020617;
-    color: #cbd5e1;
+    background: #181818;
+    color: #d4d4d4;
     padding: 12px;
     text-align: left;
-    border-bottom: 1px solid #334155;
+    border-bottom: 1px solid #383838;
     white-space: nowrap;
 }
 
 .word-table td {
     padding: 12px;
-    border-bottom: 1px solid #1f2937;
+    border-bottom: 1px solid #282828;
     vertical-align: top;
     color: #e5e7eb;
 }
 
 .word-table tr:hover {
-    background: #1e293b;
+    background: #262626;
 }
 
 .empty-row {
     text-align: center;
-    color: #94a3b8;
+    color: #a3a3a3;
     padding: 30px;
 }
 
 .list-info {
     margin-bottom: 12px;
-    color: #94a3b8;
+    color: #a3a3a3;
     font-size: 14px;
 }
 
@@ -395,7 +395,7 @@ button:hover {
 }
 
 .page-number {
-    color: #cbd5e1;
+    color: #d4d4d4;
     font-weight: bold;
 }
 
@@ -423,7 +423,7 @@ button:hover {
 .word-hero-card {
     padding: 34px;
     margin-top: 22px;
-    background: linear-gradient(180deg, #111827, #0f172a);
+    background: linear-gradient(180deg, #1b1b1b, #111111);
 }
 
 .word-hero-top {
@@ -442,7 +442,7 @@ button:hover {
 }
 
 .word-pronunciation {
-    color: #a5b4fc;
+    color: #b6b6b6;
     font-size: 22px;
     font-weight: 800;
 }
@@ -457,7 +457,7 @@ button:hover {
 .word-hero-sentence {
     margin-top: 22px;
     font-size: 20px;
-    color: #cbd5e1;
+    color: #d4d4d4;
     line-height: 1.7;
 }
 
@@ -477,8 +477,8 @@ button:hover {
 }
 
 .pos-card {
-    background: #020617;
-    border: 1px solid #334155;
+    background: #181818;
+    border: 1px solid #383838;
     border-radius: 18px;
     padding: 22px;
 }
@@ -494,14 +494,14 @@ button:hover {
     display: inline-block;
     padding: 7px 14px;
     border-radius: 999px;
-    background: rgba(99, 102, 241, 0.2);
-    color: #c7d2fe;
+    background: rgba(85, 85, 85, 0.2);
+    color: #d3d3d3;
     font-weight: 900;
     font-size: 14px;
 }
 
 .pos-korean {
-    color: #cbd5e1;
+    color: #d4d4d4;
     font-weight: 700;
     font-size: 16px;
 }
@@ -533,8 +533,8 @@ button:hover {
     display: inline-block;
     padding: 9px 13px;
     border-radius: 999px;
-    background: rgba(59, 130, 246, 0.18);
-    color: #bfdbfe;
+    background: rgba(123, 123, 123, 0.18);
+    color: #d8d8d8;
     font-size: 15px;
     font-weight: 800;
 }
@@ -550,8 +550,8 @@ button:hover {
 }
 
 .example-card {
-    background: #020617;
-    border: 1px solid #334155;
+    background: #181818;
+    border: 1px solid #383838;
     border-radius: 16px;
     padding: 16px 18px;
     color: #e5e7eb;
@@ -561,8 +561,8 @@ button:hover {
 
 .usage-note-clean {
     white-space: pre-line;
-    background: #020617;
-    border-left: 4px solid #6366f1;
+    background: #181818;
+    border-left: 4px solid #555555;
     border-radius: 14px;
     padding: 20px;
     color: #e5e7eb;
@@ -591,7 +591,7 @@ button:hover {
 .setting-label {
     display: block;
     margin: 14px 0 8px;
-    color: #cbd5e1;
+    color: #d4d4d4;
     font-weight: 700;
 }
 
@@ -625,15 +625,15 @@ button:hover {
 
 .quiz-hint-item {
     flex: 1;
-    background: #020617;
-    border: 1px solid #334155;
+    background: #181818;
+    border: 1px solid #383838;
     border-radius: 14px;
     padding: 16px;
 }
 
 .quiz-hint-item span {
     display: block;
-    color: #94a3b8;
+    color: #a3a3a3;
     font-size: 13px;
     margin-bottom: 8px;
 }
@@ -709,8 +709,8 @@ button:hover {
 
 .loading-box {
     margin-top: 24px;
-    background: #020617;
-    border: 1px solid #334155;
+    background: #181818;
+    border: 1px solid #383838;
     border-radius: 18px;
     padding: 28px;
     text-align: center;
@@ -719,8 +719,8 @@ button:hover {
 .spinner {
     width: 52px;
     height: 52px;
-    border: 5px solid #334155;
-    border-top-color: #6366f1;
+    border: 5px solid #383838;
+    border-top-color: #555555;
     border-radius: 50%;
     margin: 0 auto 22px;
     animation: spin 0.9s linear infinite;
@@ -779,7 +779,7 @@ button:hover {
 .wc-eyebrow {
     font-size: 12px;
     letter-spacing: 0.12em;
-    color: #818cf8;
+    color: #919191;
     font-weight: 800;
     margin-bottom: 8px;
 }
@@ -802,14 +802,14 @@ button:hover {
 .wc-review-box,
 .wc-text-box,
 .wc-feedback-item {
-    background: #020617;
-    border: 1px solid #1e293b;
+    background: #181818;
+    border: 1px solid #262626;
     border-radius: 16px;
     padding: 18px;
 }
 
 .wc-mini-label {
-    color: #94a3b8;
+    color: #a3a3a3;
     font-size: 13px;
     margin-bottom: 10px;
     font-weight: 700;
@@ -823,8 +823,8 @@ button:hover {
 
 .wc-badge {
     display: inline-block;
-    background: rgba(99, 102, 241, 0.2);
-    color: #c7d2fe;
+    background: rgba(85, 85, 85, 0.2);
+    color: #d3d3d3;
     padding: 7px 11px;
     border-radius: 999px;
     font-size: 13px;
@@ -832,7 +832,7 @@ button:hover {
 }
 
 .wc-instruction {
-    color: #cbd5e1;
+    color: #d4d4d4;
     margin: 18px 0;
     line-height: 1.7;
 }
@@ -840,9 +840,9 @@ button:hover {
 .wc-form textarea {
     width: 100%;
     min-height: 260px;
-    background: #020617;
+    background: #181818;
     color: #f8fafc;
-    border: 1px solid #334155;
+    border: 1px solid #383838;
     border-radius: 16px;
     padding: 18px;
     font-size: 16px;
@@ -852,7 +852,7 @@ button:hover {
 
 .wc-form textarea:focus {
     outline: none;
-    border-color: #6366f1;
+    border-color: #555555;
 }
 
 .wc-submit-btn {
@@ -863,7 +863,7 @@ button:hover {
     width: 112px;
     height: 112px;
     border-radius: 26px;
-    background: linear-gradient(135deg, #4f46e5, #8b5cf6);
+    background: linear-gradient(135deg, #454545, #717171);
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -879,7 +879,7 @@ button:hover {
 }
 
 .wc-score-label {
-    color: #e0e7ff;
+    color: #e7e7e7;
     font-size: 13px;
     margin-top: 6px;
 }
@@ -891,10 +891,10 @@ button:hover {
 }
 
 .wc-review-box {
-    color: #e2e8f0;
+    color: #e7e7e7;
     margin-bottom: 20px;
     line-height: 1.7;
-    border-left: 4px solid #6366f1;
+    border-left: 4px solid #555555;
 }
 
 .wc-section-title {
@@ -924,7 +924,7 @@ button:hover {
 .wc-text-box {
     white-space: pre-wrap;
     line-height: 1.75;
-    color: #e2e8f0;
+    color: #e7e7e7;
 }
 
 .wc-feedback-list {
@@ -933,7 +933,7 @@ button:hover {
 }
 
 .wc-feedback-type {
-    color: #818cf8;
+    color: #919191;
     font-size: 13px;
     font-weight: 800;
     margin-bottom: 8px;
@@ -969,14 +969,14 @@ button:hover {
     gap: 14px;
     margin-top: 10px;
     padding: 0 4px;
-    color: #94a3b8;
+    color: #a3a3a3;
     font-size: 13px;
     font-weight: 700;
     flex-wrap: wrap;
 }
 
 .wc-count-low {
-    color: #94a3b8;
+    color: #a3a3a3;
 }
 
 .wc-count-good {
@@ -993,7 +993,7 @@ button:hover {
 }
 
 [data-speak]:hover {
-    color: #a5b4fc;
+    color: #b6b6b6;
 }
 
 [data-speak] {
@@ -1001,7 +1001,7 @@ button:hover {
 }
 
 [data-speak]:hover {
-    color: #a5b4fc;
+    color: #b6b6b6;
 }
 
 .word-hero-title[data-speak],
@@ -1017,7 +1017,7 @@ button:hover {
 .example-card[data-speak]:hover,
 .word-main[data-speak]:hover,
 .sentence-cell[data-speak]:hover {
-    color: #c7d2fe;
+    color: #d3d3d3;
 }
 
 @media (max-width: 900px) {
@@ -1082,8 +1082,8 @@ button:hover {
 
 
 .reading-highlight {
-    color: #93c5fd;
-    background: rgba(59, 130, 246, 0.16);
+    color: #bebebe;
+    background: rgba(123, 123, 123, 0.16);
     padding: 2px 6px;
     border-radius: 8px;
     font-weight: 700;
@@ -1092,7 +1092,7 @@ button:hover {
 }
 
 .reading-highlight:hover {
-    background: rgba(59, 130, 246, 0.28);
+    background: rgba(123, 123, 123, 0.28);
 }
 @media (max-width: 900px) {
     body:has(.nd-index, .nd-page) > .sidebar {
@@ -1137,8 +1137,8 @@ button:hover {
         grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: 4px;
         padding: 4px;
-        background: rgb(18 28 45 / 94%);
-        border: 1px solid #34445a;
+        background: rgb(27 27 27 / 94%);
+        border: 1px solid #424242;
         border-radius: 18px;
         box-shadow: 0 6px 22px rgb(0 0 0 / 35%);
         backdrop-filter: blur(14px);
@@ -1152,7 +1152,7 @@ button:hover {
         gap: 2px;
         min-height: 48px;
         border-radius: 13px;
-        color: #c5d2e3;
+        color: #d0d0d0;
         font-size: .75rem;
         text-decoration: none;
     }
@@ -1168,8 +1168,8 @@ button:hover {
     }
 
     .mobile-bottom-nav a:nth-child(2) {
-        background: #213b44;
-        color: #b7ece5;
+        background: #363636;
+        color: #e0e0e0;
         font-weight: 700;
     }
 

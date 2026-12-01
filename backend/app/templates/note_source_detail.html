@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block content %}
-<link rel="stylesheet" href="/static/css/notes.css?v=1">
+<link rel="stylesheet" href="/static/css/notes.css?v=mono1">
 <div class="en-notes">
 <p><a href="/notes/import">← 수집한 원본</a></p>
 <h1>질문·답변 원본</h1>
@@ -32,7 +32,7 @@
 <h2>같은 질문의 원본 버전</h2>
 <p class="en-muted">최근 저장 순서입니다. 서로 다른 본문은 덮어쓰지 않습니다.</p>
 {% for version in versions %}
-<div style="padding:16px 0;border-bottom:1px solid #314057">
+<div style="padding:16px 0;border-bottom:1px solid #3e3e3e">
 <a href="/notes/sources/{{ version.id }}">버전 {{ version.number }}{% if version.id == source.id %} · 현재 보는 원본{% endif %}</a>
 <p>{% for badge in version.badges %}<span class="en-badge">{{ badge }}</span>
 {% else %}<span class="en-badge">출처 미확인</span>{% endfor %}
