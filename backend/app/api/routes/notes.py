@@ -17,7 +17,7 @@ from backend.app.db.database import get_db
 from backend.app.models.note_source_image import NoteSourceImage
 from backend.app.models.english_note import EnglishNote, NoteSection, NoteSourceLink, NoteSource
 from backend.app.services.note_learning import KINDS, NoteProblem, study_note
-from backend.app.services.note_list_tags import note_tags, saved_terms
+from backend.app.services.note_list_tags import key as tag_key, note_filter_tags, note_tags
 from backend.app.models.note_auto import AutoConversation, AutoTopic
 from backend.app.models.note_pair_queue import NotePairDocument,NotePairJob
 from backend.app.services.note_auto_ingest import request_retry, conversation_key
@@ -133,6 +133,31 @@ def visible_note_or_404(db,note_id):
     return note
 
 
+def legacy_tag_note_ids(query, tag):
+    normalized = tag_key(tag)
+    if not normalized:
+        return []
+    rows = query.with_entities(
+        EnglishNote.id, EnglishNote.title, EnglishNote.subject, EnglishNote.keywords,
+        NotePairDocument.document, AutoTopic.data,
+    ).outerjoin(NotePairDocument, NotePairDocument.note_id == EnglishNote.id).outerjoin(
+        AutoTopic, (AutoTopic.note_id == EnglishNote.id) & AutoTopic.active.is_(True),
+    ).filter(
+        (func.json_valid(EnglishNote.keywords) == 0)
+        | (func.json_length(case(
+            (func.json_valid(EnglishNote.keywords) == 1, EnglishNote.keywords), else_="[]",
+        )) == 0),
+    )
+    matched = set()
+    for note_id, title, subject, keywords, pair_document, topic_data in rows.yield_per(100):
+        topic = topic_data or {}
+        stored = (((topic.get("plan") or {}).get("note") or {}).get("keywords"))
+        labels = note_filter_tags(title, subject, keywords, pair_document or topic.get("document"), stored)
+        if any(tag_key(label) == normalized for label in labels):
+            matched.add(note_id)
+    return sorted(matched)
+
+
 @router.get("/notes")
 def notes_page(request: Request, state: str = "all", kind: str = "",
                q: str = Query("", max_length=200), page: int = Query(1, ge=1, le=100000),
@@ -178,7 +203,9 @@ def notes_page(request: Request, state: str = "all", kind: str = "",
             EnglishNote.keywords.contains(q.strip(), autoescape=True), matches))
     tag = tag.strip()
     if tag:
+        legacy_ids = legacy_tag_note_ids(query, tag)
         query = query.filter(or_(
+            EnglishNote.id.in_(legacy_ids),
             EnglishNote.keywords.contains(json.dumps(tag, ensure_ascii=False), autoescape=True),
             (func.json_valid(EnglishNote.keywords) == 0)
             & EnglishNote.keywords.contains(tag, autoescape=True),
@@ -216,8 +243,9 @@ def notes_page(request: Request, state: str = "all", kind: str = "",
                       "tags": note_tags(note.title, note.subject, note.keywords,
                           document=pair_doc.document if pair_doc else doc,
                           stored_keywords=(((binding.data or {}).get("plan") or {}).get("note") or {}).get("keywords") if binding else None),
-                      "filter_tags": [label for label in saved_terms(note.keywords)[:60]
-                                      if 1 < len(label) <= 40],
+                      "filter_tags": note_filter_tags(note.title, note.subject, note.keywords,
+                          document=pair_doc.document if pair_doc else doc,
+                          stored_keywords=(((binding.data or {}).get("plan") or {}).get("note") or {}).get("keywords") if binding else None),
                       "key_expression": view["content"].key_expression if view else "",
                       "needs_source_check": bool(view and view["unverified"]),
                       "needs_check": bool(view and view["uncertain"])})

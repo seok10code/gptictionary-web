@@ -127,3 +127,9 @@
 }
 .nm-tag-toolbar a:hover,
 .nm-tag-toolbar a[aria-current="true"] { background: #224047; }
+
+.nm-index .nm-leaves .nm-tag-links a {
+  border-color: #3a676c;
+  background: #1b343f;
+  color: #bce4df;
+}

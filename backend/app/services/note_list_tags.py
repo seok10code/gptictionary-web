@@ -58,3 +58,12 @@ def note_tags(title,subject,keywords,document=None,stored_keywords=None):
         seen.add(normalized);result.append(label)
         if len(result)==3:break
     return result
+
+
+def note_filter_tags(title, subject, keywords, document=None, stored_keywords=None):
+    """Return labels that can be used consistently on cards and in filters."""
+    if isinstance(keywords, str) and keywords.lstrip().startswith("["):
+        labels = [tag.strip() for tag in saved_terms(keywords) if 1 < len(tag.strip()) <= 40]
+        if labels:
+            return list(dict.fromkeys(labels))
+    return note_tags(title, subject, "", document, stored_keywords)
