@@ -11,7 +11,7 @@
     <link rel="icon" href="/static/favicon.png">
 
     <!-- CSS 캐시 무효화 -->
-    <link rel="stylesheet" href="/static/css/style.css?v=42">
+    <link rel="stylesheet" href="/static/css/style.css?v=44">
 </head>
 <body>
 
@@ -19,7 +19,7 @@
     <div class="sidebar-top">
         <a href="/search" class="logo-text">gptictionary</a>
 
-        <button class="sidebar-toggle" onclick="toggleSidebar()">
+        <button class="sidebar-toggle" type="button" aria-label="메뉴 열기 또는 닫기" onclick="toggleSidebar()">
             ☰
         </button>
     </div>
@@ -44,6 +44,11 @@
     {% block content %}{% endblock %}
 </main>
 
+<nav class="mobile-bottom-nav" aria-label="모바일 바로가기">
+    <a href="/flashcards?mode=random">플래시카드</a>
+    <a href="/search">검색</a>
+    <a href="/words">단어장</a>
+</nav>
 <script src="/static/js/sidebar.js?v=2"></script>
 <script src="/static/tts.js?v=3"></script>
 

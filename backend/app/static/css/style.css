@@ -1094,3 +1094,47 @@ button:hover {
 .reading-highlight:hover {
     background: rgba(59, 130, 246, 0.28);
 }
+@media (max-width: 900px) {
+    body:has(.nd-index, .nd-page) > .sidebar {
+        position: sticky;
+        top: 0;
+        z-index: 30;
+        max-height: 100dvh;
+        overflow-y: auto;
+    }
+}
+
+.mobile-bottom-nav { display: none; }
+@media (max-width: 900px) {
+    body:has(> .mobile-bottom-nav) > .content {
+        padding-bottom: calc(76px + env(safe-area-inset-bottom)) !important;
+    }
+    .mobile-bottom-nav {
+        position: fixed;
+        inset: auto 0 0;
+        z-index: 35;
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: .35rem;
+        padding: .45rem .6rem calc(.45rem + env(safe-area-inset-bottom));
+        background: #111a2b;
+        border-top: 1px solid #34445a;
+    }
+    .mobile-bottom-nav a {
+        display: grid;
+        place-items: center;
+        min-height: 44px;
+        border: 1px solid #34445a;
+        border-radius: 8px;
+        background: #1b293d;
+        color: #e6edf6;
+        font-size: .875rem;
+        text-decoration: none;
+    }
+    .mobile-bottom-nav a:nth-child(2) {
+        background: #9ddad3;
+        border-color: #9ddad3;
+        color: #102b32;
+        font-weight: 700;
+    }
+}

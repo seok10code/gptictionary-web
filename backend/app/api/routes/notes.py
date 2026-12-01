@@ -1,23 +1,23 @@
 import hmac
 import hashlib
 import logging
+import json
 import secrets
 from datetime import date, datetime, timezone
 from pathlib import Path
 from urllib.parse import urlencode, urlsplit
-from sqlalchemy import bindparam, inspect, or_, text
+from sqlalchemy import bindparam, case, func, inspect, or_, text
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
-from sqlalchemy import or_
 from sqlalchemy.exc import ProgrammingError
 from sqlalchemy.orm import Session
 from backend.app.db.database import get_db
 from backend.app.models.note_source_image import NoteSourceImage
 from backend.app.models.english_note import EnglishNote, NoteSection, NoteSourceLink, NoteSource
 from backend.app.services.note_learning import KINDS, NoteProblem, study_note
-from backend.app.services.note_list_tags import note_tags
+from backend.app.services.note_list_tags import note_tags, saved_terms
 from backend.app.models.note_auto import AutoConversation, AutoTopic
 from backend.app.models.note_pair_queue import NotePairDocument,NotePairJob
 from backend.app.services.note_auto_ingest import request_retry, conversation_key
@@ -137,9 +137,11 @@ def visible_note_or_404(db,note_id):
 def notes_page(request: Request, state: str = "all", kind: str = "",
                q: str = Query("", max_length=200), page: int = Query(1, ge=1, le=100000),
                day: str = Query("", max_length=10), sort: str = "newest",
+               tag: str = Query("", max_length=40),
+               subject: str | None = Query(None, max_length=255),
                db: Session = Depends(get_db)):
     csrf=token(request)
-    if sort not in {"newest", "oldest"}:
+    if sort not in {"newest", "oldest", "tag"}:
         sort = "newest"
     day_range = local_day_utc_range(day) if day else None
     if day and day_range is None:
@@ -164,16 +166,37 @@ def notes_page(request: Request, state: str = "all", kind: str = "",
         query = query.filter(EnglishNote.updated_at >= day_start, EnglishNote.updated_at < day_end)
     if kind in KINDS:
         query = query.filter(EnglishNote.kind == kind)
+        if subject is not None:
+            query = query.filter(EnglishNote.subject == subject)
+    else:
+        subject = None
     if q.strip():
         matches = db.query(NoteSection.id).filter(NoteSection.note_id == EnglishNote.id,
             NoteSection.body.contains(q.strip(), autoescape=True)).exists()
         query = query.filter(or_(EnglishNote.title.contains(q.strip(), autoescape=True),
             EnglishNote.subject.contains(q.strip(), autoescape=True),
             EnglishNote.keywords.contains(q.strip(), autoescape=True), matches))
-    ordering = (EnglishNote.updated_at.asc(), EnglishNote.id.asc()) if sort == "oldest" else (EnglishNote.updated_at.desc(), EnglishNote.id.desc())
+    tag = tag.strip()
+    if tag:
+        query = query.filter(or_(
+            EnglishNote.keywords.contains(json.dumps(tag, ensure_ascii=False), autoescape=True),
+            (func.json_valid(EnglishNote.keywords) == 0)
+            & EnglishNote.keywords.contains(tag, autoescape=True),
+            EnglishNote.subject == tag,
+            EnglishNote.kind == next((key for key, label in KINDS.items() if label == tag), ""),
+        ))
+    ordering = (EnglishNote.updated_at.asc(), EnglishNote.id.asc()) if sort == "oldest" else (
+        EnglishNote.updated_at.desc(), EnglishNote.id.desc()
+    )
+    if sort == "tag":
+        first_tag = case(
+            (func.json_valid(EnglishNote.keywords) == 1,
+             func.json_unquote(func.json_extract(EnglishNote.keywords, "$[0]"))),
+            else_=None,
+        )
+        ordering = (func.coalesce(first_tag, EnglishNote.subject).asc(), *ordering)
     rows = query.order_by(*ordering).offset((page-1)*20).limit(21).all()
     # Only read bounded previews, rather than every historical section body.
-    from sqlalchemy import func
     cards = []
     for note in rows[:20]:
         section = db.query(NoteSection).filter(NoteSection.note_id == note.id).order_by(NoteSection.version.desc()).first()
@@ -193,14 +216,18 @@ def notes_page(request: Request, state: str = "all", kind: str = "",
                       "tags": note_tags(note.title, note.subject, note.keywords,
                           document=pair_doc.document if pair_doc else doc,
                           stored_keywords=(((binding.data or {}).get("plan") or {}).get("note") or {}).get("keywords") if binding else None),
+                      "filter_tags": [label for label in saved_terms(note.keywords)[:60]
+                                      if 1 < len(label) <= 40],
                       "key_expression": view["content"].key_expression if view else "",
                       "needs_source_check": bool(view and view["unverified"]),
                       "needs_check": bool(view and view["uncertain"])})
     def url(**changes):
-        return "/notes?" + urlencode({"state": state, "kind": kind, "q": q, "page": page, "day": day, "sort": sort, **changes})
+        params = {"state": state, "kind": kind, "q": q, "page": page, "day": day,
+                  "sort": sort, "tag": tag, "subject": subject, **changes}
+        return "/notes?" + urlencode({key: value for key, value in params.items() if value is not None})
     return templates.TemplateResponse(request=request, name="notes_live.html", context={
         "cards": cards, "counts": counts, "processing": processing, "csrf": csrf, "state": state, "kind": kind, "q": q,
-        "kinds": KINDS, "page": page, "has_more": len(rows)>20, "url": url, "day": day, "sort": sort,
+        "kinds": KINDS, "page": page, "has_more": len(rows)>20, "url": url, "day": day, "sort": sort, "tag": tag, "subject_filter": subject,
     })
 
 

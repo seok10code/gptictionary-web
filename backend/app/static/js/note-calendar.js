@@ -2,6 +2,9 @@
   const picker = document.querySelector('.nm-date-picker');
   if (!picker) return;
   const form = picker.closest('form');
+  form.elements.namedItem('kind')?.addEventListener('change', () => {
+    form.elements.namedItem('subject')?.remove();
+  });
   const field = picker.querySelector('input[name="day"]');
   const trigger = picker.querySelector('.nm-calendar-trigger');
   const panel = picker.querySelector('.nm-calendar');
@@ -11,6 +14,7 @@
   const weekdays = ['일', '월', '화', '수', '목', '금', '토'];
   const cache = new Map();
   const initial = field.value ? new Date(`${field.value}T12:00:00`) : new Date();
+  let selectedDay = field.value;
   let cursor = new Date(initial.getFullYear(), initial.getMonth(), 1);
   const dateKey = (year, month, day) => `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
   const close = () => { panel.hidden = true; trigger.setAttribute('aria-expanded', 'false'); };
@@ -28,6 +32,7 @@
         cache.set(cacheKey, counts);
       } catch (_) { counts = {}; }
     }
+    if (year !== cursor.getFullYear() || month !== cursor.getMonth() || panel.hidden) return;
     heading.textContent = `${year}년 ${month + 1}월`;
     grid.replaceChildren();
     weekdays.forEach((label) => {
@@ -46,18 +51,30 @@
       button.setAttribute('role', 'gridcell'); button.textContent = String(day);
       button.setAttribute('aria-label', `${year}년 ${month + 1}월 ${day}일${count ? `, 수정된 노트 ${count}개` : ''}`);
       if (count) button.classList.add('has-notes');
-      if (field.value === key) button.classList.add('selected');
+      if (selectedDay === key) button.classList.add('selected');
       if (today.getFullYear() === year && today.getMonth() === month && today.getDate() === day) button.classList.add('today');
-      button.addEventListener('click', () => { field.value = key; form.requestSubmit(); }); grid.append(button);
+      button.addEventListener('click', () => {
+        selectedDay = key;
+        grid.querySelector('.selected')?.classList.remove('selected');
+        button.classList.add('selected');
+      });
+      grid.append(button);
     }
   }
   trigger.addEventListener('click', async () => {
     const opening = panel.hidden; panel.hidden = !opening; trigger.setAttribute('aria-expanded', String(opening));
-    if (opening) await render();
+    if (opening) { selectedDay = field.value; await render(); }
   });
   picker.querySelectorAll('[data-month-step]').forEach((button) => button.addEventListener('click', () => {
     cursor.setMonth(cursor.getMonth() + Number(button.dataset.monthStep)); render();
   }));
+  picker.querySelector('[data-calendar-close]').addEventListener('click', () => {
+    close();
+    trigger.focus();
+  });
+  const submitDate = (day) => { field.value = day; close(); form.requestSubmit(); };
+  picker.querySelector('[data-calendar-apply]').addEventListener('click', () => submitDate(selectedDay));
+  picker.querySelector('[data-calendar-clear]').addEventListener('click', () => submitDate(''));
   document.addEventListener('click', (event) => { if (!picker.contains(event.target)) close(); });
   document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && !panel.hidden) { close(); trigger.focus(); } });
 })();

@@ -75,3 +75,35 @@
 .nm-note-menu-panel button:hover{background:#432d37}
 .nm-note-menu>summary:focus-visible,.nm-note-menu-panel button:focus-visible,.nm-delete-all:focus-visible{outline:2px solid #9ddad3;outline-offset:2px}
 @media(max-width:760px){.nm-page-actions{margin:-8px 0 14px}.nm-note-menu{top:4px;right:5px}.nm-index .nm-leaves .nm-note-link{padding-right:44px}}
+
+.nm-index .nm-search { flex-wrap: wrap; scroll-margin-top: 84px; }
+.nm-index .nm-calendar-footer { flex-wrap: wrap; }
+.nm-index .nm-calendar-actions { display: flex; gap: .35rem; margin-left: auto; }
+.nm-index .nm-calendar-actions button { min-width: 44px; padding: .35rem .55rem; }
+
+@media (max-width: 760px) {
+  .nm-index .nm-date-picker { position: static; width: 100%; }
+  .nm-index .nm-calendar {
+    position: fixed;
+    z-index: 40;
+    inset: auto 0 0;
+    width: 100%;
+    max-height: 70dvh;
+    overflow-y: auto;
+    border-radius: 14px 14px 0 0;
+    padding: 1rem 1rem calc(1rem + env(safe-area-inset-bottom));
+  }
+
+}
+
+.nm-active-scope { margin-block: -1rem 1rem; color: #acc6d6; }
+.nm-active-scope a { margin-left: .5rem; }
+.nm-index .nm-tag-links { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .35rem; }
+.nm-index .nm-leaves .nm-tag-links a {
+  display: inline-flex;
+  min-height: 32px;
+  padding: .2rem .6rem;
+  border-radius: 999px;
+  font-size: .82rem;
+}
+.nm-tag-links a[aria-current="true"] { outline: 2px solid #9ddad3; }

@@ -8,6 +8,7 @@ from backend.app.models.note_auto import AutoTopic
 from backend.app.models.note_pair_queue import NotePairJob,NotePairDocument,NotePairLane
 from backend.app.services.note_pair_queue import claim,owned,finish,fail,heartbeat,prior_job
 from backend.app.services import note_pair_editor as editor
+from backend.app.services.note_list_tags import key as tag_key, saved_terms
 
 log=logging.getLogger(__name__)
 
@@ -118,7 +119,11 @@ def save_note(factory,job_id,token,route,document,expected_version,expected_note
         # A later answer cannot silently move an existing note to another subject.
         if expected_note_id is None:
             note.title=route.title;note.subject=route.subject;note.kind=route.kind
-        note.keywords=' '.join(dict.fromkeys((note.keywords or '').split()+route.keywords))[:4000]
+        if job.channel == 'mobile' or (note.keywords or '').lstrip().startswith('['):
+            tags = list(dict.fromkeys(saved_terms(note.keywords) + route.keywords))
+            note.keywords = json.dumps(tags[-60:], ensure_ascii=False)
+        else:
+            note.keywords=' '.join(dict.fromkeys((note.keywords or '').split()+route.keywords))[:4000]
         doc=db.get(NotePairDocument,note.id)
         if doc is None:doc=NotePairDocument(note_id=note.id,revision=0);db.add(doc)
         doc.revision+=1;doc.document=document;doc.updated_at=datetime.utcnow()
@@ -137,15 +142,35 @@ def snapshot_note(factory,note_id,title):
         if note is None:raise ValueError('대상 노트를 찾지 못했습니다.')
         return existing_document(db,note),note.version
 
-async def process_word(factory,job_id,token,turn,old_result):
+def mobile_note_candidates(factory, tags):
+    checks = [
+        column.contains(tag, autoescape=True)
+        for tag in tags if len(tag_key(tag)) >= 3
+        for column in (EnglishNote.keywords, EnglishNote.title)
+    ]
+    if not checks:
+        return []
+    with factory() as db:
+        notes = db.query(EnglishNote).join(NotePairDocument).filter(or_(*checks)).order_by(
+            EnglishNote.updated_at.desc(),
+        ).limit(24).all()
+        return [
+            {"note_id": note.id, "title": note.title, "subject": note.subject,
+             "tags": saved_terms(note.keywords)}
+            for note in notes
+        ]
+
+
+async def process_word(factory,job_id,token,turn,old_result,words=None):
     # Reuse the existing direct-word admission/review and the dictionary service.
     # Synonyms, antonyms, examples, Wiktionary/MCP, and sense handling are unchanged.
     from backend.app.services.note_review_pipeline import build_plan
     from backend.app.services.note_auto_worker import save_word
-    plan,cache=await asyncio.to_thread(build_plan,[turn],None,lambda:heartbeat(factory,job_id,token))
-    report=cache['reports'][str(turn['source_id'])]
-    if report['state']=='pending':raise ValueError(report['reason'] or '단어 검토 대기')
-    words=[w for topic in plan.topics for w in topic.words]
+    if words is None:
+        plan,cache=await asyncio.to_thread(build_plan,[turn],None,lambda:heartbeat(factory,job_id,token))
+        report=cache['reports'][str(turn['source_id'])]
+        if report['state']=='pending':raise ValueError(report['reason'] or '단어 검토 대기')
+        words=[w for topic in plan.topics for w in topic.words]
     if not words:raise ValueError('검토를 통과한 직접 요청 어휘가 없습니다.')
     results=dict(old_result.get('words',{}))
     for word in words:
@@ -172,7 +197,26 @@ async def process_word(factory,job_id,token,turn,old_result):
 async def process(factory,job_id,token):
     data=load_input(factory,job_id,token);turn=data['turn']
     if data['channel'] == 'mobile':
-        route = await asyncio.to_thread(editor.describe_mobile_note, turn['answer'])
+        from backend.app.services.note_auto_ai import AutoWord
+        from backend.app.services.note_question_intent import target_kind
+        answer = turn['answer']
+        metadata = await asyncio.to_thread(editor.describe_mobile_study, answer)
+        heartbeat(factory, job_id, token)
+        word = metadata.vocabulary
+        if word and target_kind(word) == 'lexical' and re.search(
+            r'(?<![a-z])' + re.escape(word) + r'(?![a-z])', answer, re.I
+        ):
+            entry = AutoWord(source_id=turn['source_id'], vocabulary=word,
+                requested_meaning=metadata.meaning, requested_part_of_speech=metadata.part_of_speech,
+                requested_usage='', question_quote='')
+            await process_word(factory, job_id, token, turn, data['old_result'], words=[entry])
+            return
+        tags = list(dict.fromkeys(tag.strip() for tag in metadata.tags if 1 < len(tag.strip()) <= 40))
+        options = await asyncio.to_thread(mobile_note_candidates, factory, tags)
+        note_id = await asyncio.to_thread(editor.select_mobile_note, metadata, options)
+        kind = next(kind for kind, subjects in editor.SUBJECT_GROUPS.items() if metadata.subject in subjects)
+        route = editor.Route(route='note', note_id=note_id, followup=False, kind=kind,
+            title=metadata.title, subject=metadata.subject, keywords=tags, reason='아이폰에서 저장한 답변')
     else:
         route=await asyncio.to_thread(editor.route_pair,turn,data['context'],data['candidates'])
     heartbeat(factory,job_id,token)
