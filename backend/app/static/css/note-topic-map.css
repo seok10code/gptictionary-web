@@ -133,3 +133,35 @@
   background: #1b343f;
   color: #bce4df;
 }
+
+.nm-tag-disclosure { display: none; }
+
+@media (max-width: 760px) {
+  .nm-index .nm-search {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-bottom: 1rem;
+  }
+  .nm-index .nm-search > input:not([type="hidden"]) { grid-column: 1 / -1; }
+  .nm-index .nm-search > select { width: 100%; min-width: 0; }
+  .nm-index .nm-search > [name="kind"] { grid-area: 3 / 1; }
+  .nm-index .nm-search > [name="sort"] { grid-area: 3 / 2; }
+  .nm-index .nm-date-picker { grid-area: 4 / 1; }
+  .nm-index .nm-day-label-text { display: none; }
+  .nm-index .nm-search > button { grid-area: 4 / 2; }
+  .nm-tag-toolbar-desktop { display: none; }
+  .nm-tag-disclosure {
+    display: block;
+    margin: 0 0 1rem;
+    color: #acc6d6;
+  }
+  .nm-tag-disclosure summary {
+    min-height: 44px;
+    line-height: 44px;
+    width: fit-content;
+    cursor: pointer;
+    font-size: .9rem;
+  }
+  .nm-tag-disclosure .nm-tag-toolbar { margin: .25rem 0 0; }
+  .nm-index .nm-active-scope { margin-top: 0; }
+}

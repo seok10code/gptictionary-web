@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block content %}
 <link rel="stylesheet" href="/static/css/note-document.css?v=4">
-<link rel="stylesheet" href="/static/css/note-topic-map.css?v=8">
+<link rel="stylesheet" href="/static/css/note-topic-map.css?v=9">
 <section class="nd-index nm-index" aria-labelledby="nm-title">
   <header class="nd-header nm-header">
     <p class="nd-category">MY ENGLISH ARCHIVE</p>
@@ -58,12 +58,19 @@
   </form>
   {% set visible_tags = cards | map(attribute='filter_tags') | sum(start=[]) | unique | list %}
   {% if visible_tags %}
-  <nav class="nm-tag-toolbar" aria-label="영어 노트 태그">
-    <strong>태그</strong>
+  {% macro tag_links() %}
     {% for label in visible_tags[:12] %}
     <a href="{{ url(tag=label, page=1) }}"{% if tag == label %} aria-current="true"{% endif %}>{{ label }}</a>
     {% endfor %}
+  {% endmacro %}
+  <nav class="nm-tag-toolbar nm-tag-toolbar-desktop" aria-label="영어 노트 태그">
+    <strong>태그</strong>
+    {{ tag_links() }}
   </nav>
+  <details class="nm-tag-disclosure">
+    <summary>태그 보기</summary>
+    <nav class="nm-tag-toolbar" aria-label="영어 노트 태그">{{ tag_links() }}</nav>
+  </details>
   {% endif %}
   {% if tag or subject_filter is not none %}
   <p class="nm-active-scope">{% if subject_filter is not none %}{{ subject_filter or '기타 주제' }}{% if tag %} · {% endif %}{% endif %}{{ tag }}
