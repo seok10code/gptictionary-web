@@ -201,19 +201,30 @@ async def process_word(factory,job_id,token,turn,old_result,words=None):
         source.extraction={**(source.extraction or {}),'pair_queue':{'job_id':job.id,'route':'word'}}
         finish(db,job,lane,'done',{'route':'word','words':results});db.commit()
 
+def mobile_word_matches_answer(word, quote, answer):
+    from backend.app.services.note_question_intent import target_kind
+
+    quote = quote or word
+    if not word or not quote or target_kind(word) != 'lexical':
+        return False
+
+    # The model can quote an entire dictionary heading, including pronunciation.
+    pronunciation = re.fullmatch(r"(.+?)\s+/[^/\n]+/(?:\s*\([^()\n]+\))?", quote)
+    surface = pronunciation.group(1) if pronunciation else quote
+    return target_kind(surface) == 'lexical' and bool(re.search(
+        r"(?<![a-z'’-])" + re.escape(quote) + r"(?![a-z'’-])", answer, re.I
+    ))
+
+
 async def process(factory,job_id,token):
     data=load_input(factory,job_id,token);turn=data['turn']
     if data['channel'] == 'mobile':
         from backend.app.services.note_auto_ai import AutoWord
-        from backend.app.services.note_question_intent import target_kind
         answer = turn['answer']
         metadata = await asyncio.to_thread(editor.describe_mobile_study, answer)
         heartbeat(factory, job_id, token)
         word = metadata.vocabulary
-        quote = metadata.vocabulary_quote or word
-        if word and quote and target_kind(word) == 'lexical' and target_kind(quote) == 'lexical' and re.search(
-            r"(?<![a-z'’-])" + re.escape(quote) + r"(?![a-z'’-])", answer, re.I
-        ):
+        if mobile_word_matches_answer(word, metadata.vocabulary_quote, answer):
             entry = AutoWord(source_id=turn['source_id'], vocabulary=word,
                 requested_meaning=metadata.meaning, requested_part_of_speech=metadata.part_of_speech,
                 requested_usage='', question_quote='')
