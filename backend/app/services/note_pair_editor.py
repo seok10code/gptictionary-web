@@ -296,13 +296,14 @@ def apply_edits(turn,existing,output,job_id):
     applied=False
     modified=set();allowed=text_key(turn['answer']+'\n'+json.dumps(existing,ensure_ascii=False))
     label_source=turn['question']+'\n'+turn['answer']+'\n'+plain_body(existing)
-    pairs=source_inventory([turn])
+    incoming_pairs=source_inventory([turn])
+    previous_pairs=[]
     # Existing explicit example/translation rows are also valid prior content.
     for s in existing['sections']:
         for b in s['blocks']:
             if b['kind'] in {'examples','table'} and len(b.get('headers',[]))>=2:
                 for row in b.get('rows',[]):
-                    if len(row)>=2:pairs.append({'english':row[0],'korean':row[1]})
+                    if len(row)>=2:previous_pairs.append({'english':row[0],'korean':row[1]})
     for index,edit in enumerate(output['edits']):
         if edit['evidence_quote'] not in turn['answer']:raise ValueError('편집 근거 인용이 새 답변에 없습니다.')
         key=edit['section_key']
@@ -336,9 +337,18 @@ def apply_edits(turn,existing,output,job_id):
                         continue
                     raise ValueError('기존 본문/새 답변에 없는 영어 셀: '+unsupported[0])
                 if block['kind']=='examples' and len(row)>=2:
-                    variants=[p['korean'] for p in pairs if text_key(p['english'])==text_key(row[0])]
-                    if variants and text_key(row[1]) not in {text_key(v) for v in variants}:
-                        raise ValueError('명시적 예문/번역 연결이 달라졌습니다.')
+                    english = text_key(row[0])
+                    variants = {
+                        text_key(pair['korean']): pair['korean']
+                        for pair in incoming_pairs if text_key(pair['english']) == english
+                    } or {
+                        text_key(pair['korean']): pair['korean']
+                        for pair in previous_pairs if text_key(pair['english']) == english
+                    }
+                    if variants and text_key(row[1]) not in variants:
+                        if len(variants) > 1:
+                            continue
+                        row = [row[0], next(iter(variants.values())), *row[2:]]
                 kept_rows.append(row)
             if kept_rows:
                 block['rows']=kept_rows
