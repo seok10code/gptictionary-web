@@ -86,7 +86,7 @@ def load_input(factory,job_id,token):
         info={'channel':job.channel,'turn':turn,'context':context,'candidates':options,'old_result':copy.deepcopy(job.result or {})}
         db.commit();return info
 
-def save_note(factory,job_id,token,route,document,expected_version,expected_note_id,*,separate=False):
+def save_note(factory,job_id,token,route,document,expected_version,expected_note_id,*,separate=False,mobile_decision=None):
     with factory() as db:
         job,lane=owned(db,job_id,token);source=db.get(NoteSource,job.source_id)
         if expected_note_id is None:
@@ -132,7 +132,10 @@ def save_note(factory,job_id,token,route,document,expected_version,expected_note
         job.note_id=note.id
         source.notes_applied=True;source.status='done'
         source.extraction={**(source.extraction or {}),'pair_queue':{'job_id':job.id,'route':'note','note_id':note.id}}
-        finish(db,job,lane,'done',{'route':'note','note_id':note.id,'note_version':note.version,'reason':route.reason})
+        result = {'route':'note','note_id':note.id,'note_version':note.version,'reason':route.reason}
+        if mobile_decision is not None:
+            result['mobile_decision'] = mobile_decision
+        finish(db,job,lane,'done',result)
         db.commit()
 
 def snapshot_note(factory,note_id,title):
@@ -168,7 +171,7 @@ def mobile_note_candidates(factory, kind, subject, tags):
         return list(candidates.values())
 
 
-async def process_word(factory,job_id,token,turn,old_result,words=None):
+async def process_word(factory,job_id,token,turn,old_result,words=None,*,mobile_decision=None):
     # Reuse the existing direct-word admission/review and the dictionary service.
     # Synonyms, antonyms, examples, Wiktionary/MCP, and sense handling are unchanged.
     from backend.app.services.note_review_pipeline import build_plan
@@ -199,36 +202,55 @@ async def process_word(factory,job_id,token,turn,old_result,words=None):
     with factory() as db:
         job,lane=owned(db,job_id,token);source=db.get(NoteSource,job.source_id);source.status='done'
         source.extraction={**(source.extraction or {}),'pair_queue':{'job_id':job.id,'route':'word'}}
-        finish(db,job,lane,'done',{'route':'word','words':results});db.commit()
+        result = {'route':'word','words':results}
+        if mobile_decision is not None:
+            result['mobile_decision'] = mobile_decision
+        finish(db,job,lane,'done',result);db.commit()
 
-def mobile_word_matches_answer(word, quote, answer):
+def mobile_word_decision(word, quote, answer):
     from backend.app.services.note_question_intent import target_kind
 
     quote = quote or word
-    if not word or not quote or target_kind(word) != 'lexical':
-        return False
+    if not word:
+        return 'no_vocabulary'
+    if target_kind(word) != 'lexical':
+        return 'invalid_vocabulary'
 
     # The model can quote an entire dictionary heading, including pronunciation.
     pronunciation = re.fullmatch(r"(.+?)\s+/[^/\n]+/(?:\s*\([^()\n]+\))?", quote)
     surface = pronunciation.group(1) if pronunciation else quote
-    return target_kind(surface) == 'lexical' and bool(re.search(
-        r"(?<![a-z'’-])" + re.escape(quote) + r"(?![a-z'’-])", answer, re.I
-    ))
+    if target_kind(surface) != 'lexical':
+        return 'invalid_quote'
+    if not re.search(r"(?<![a-z'’-])" + re.escape(quote) + r"(?![a-z'’-])", answer, re.I):
+        return 'quote_not_found'
+    return 'matched'
+
+
+def mobile_word_matches_answer(word, quote, answer):
+    return mobile_word_decision(word, quote, answer) == 'matched'
 
 
 async def process(factory,job_id,token):
     data=load_input(factory,job_id,token);turn=data['turn']
+    mobile_decision = None
     if data['channel'] == 'mobile':
         from backend.app.services.note_auto_ai import AutoWord
         answer = turn['answer']
         metadata = await asyncio.to_thread(editor.describe_mobile_study, answer)
         heartbeat(factory, job_id, token)
         word = metadata.vocabulary
-        if mobile_word_matches_answer(word, metadata.vocabulary_quote, answer):
+        quote = metadata.vocabulary_quote
+        decision = mobile_word_decision(word, quote, answer)
+        mobile_decision = {
+            'vocabulary': word[:100] if word else None,
+            'vocabulary_quote': quote[:100] if quote else None,
+            'reason': decision,
+        }
+        if decision == 'matched':
             entry = AutoWord(source_id=turn['source_id'], vocabulary=word,
                 requested_meaning=metadata.meaning, requested_part_of_speech=metadata.part_of_speech,
                 requested_usage='', question_quote='')
-            await process_word(factory, job_id, token, turn, data['old_result'], words=[entry])
+            await process_word(factory, job_id, token, turn, data['old_result'], words=[entry], mobile_decision=mobile_decision)
             return
         tags = list(dict.fromkeys(tag.strip() for tag in metadata.tags if 1 < len(tag.strip()) <= 40))
         kind = next(kind for kind, subjects in editor.SUBJECT_GROUPS.items() if metadata.subject in subjects)
@@ -259,7 +281,7 @@ async def process(factory,job_id,token):
             editor.edit_pair, turn, document, job_id, append_only=route.note_id is not None,
         )
         heartbeat(factory,job_id,token)
-        save_note(factory,job_id,token,route,edited,version,route.note_id,separate=separate)
+        save_note(factory,job_id,token,route,edited,version,route.note_id,separate=separate,mobile_decision=mobile_decision)
 
 def job_error_detail(error):
     from openai import BadRequestError
