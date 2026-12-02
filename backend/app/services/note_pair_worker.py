@@ -86,13 +86,13 @@ def load_input(factory,job_id,token):
         info={'channel':job.channel,'turn':turn,'context':context,'candidates':options,'old_result':copy.deepcopy(job.result or {})}
         db.commit();return info
 
-def save_note(factory,job_id,token,route,document,expected_version,expected_note_id):
+def save_note(factory,job_id,token,route,document,expected_version,expected_note_id,*,separate=False):
     with factory() as db:
         job,lane=owned(db,job_id,token);source=db.get(NoteSource,job.source_id)
         if expected_note_id is None:
             # Same concrete canonical title is an additional uniqueness guard;
             # semantic matching remains the routing decision, not a keyword-only merge.
-            if job.channel == 'mobile':
+            if job.channel == 'mobile' or separate:
                 topic_key = source.source_key
             else:
                 topic_key=hashlib.sha256(('pair-note:'+route.kind+':'+editor.text_key(route.title)).encode()).hexdigest()
@@ -235,9 +235,20 @@ async def process(factory,job_id,token):
     elif route.route=='word':await process_word(factory,job_id,token,turn,data['old_result'])
     else:
         document,version=snapshot_note(factory,route.note_id,route.title)
-        edited=await asyncio.to_thread(editor.edit_pair,turn,document,job_id)
+        separate = False
+        if route.note_id is not None:
+            heartbeat(factory,job_id,token)
+            confirmed = await asyncio.to_thread(editor.confirm_note_merge, turn, document)
+            if not confirmed:
+                separate = True
+                route = route.model_copy(update={'note_id': None, 'followup': False})
+                document,version=snapshot_note(factory,None,route.title)
         heartbeat(factory,job_id,token)
-        save_note(factory,job_id,token,route,edited,version,route.note_id)
+        edited=await asyncio.to_thread(
+            editor.edit_pair, turn, document, job_id, append_only=route.note_id is not None,
+        )
+        heartbeat(factory,job_id,token)
+        save_note(factory,job_id,token,route,edited,version,route.note_id,separate=separate)
 
 def job_error_detail(error):
     from openai import BadRequestError
