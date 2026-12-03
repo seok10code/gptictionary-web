@@ -17,6 +17,7 @@ from backend.app.db.database import get_db
 from backend.app.models.english_note import NoteSource
 from sqlalchemy.exc import IntegrityError
 from backend.app.services.note_source_store import save_source
+from backend.app.services.note_document import source_answer_html
 
 from backend.app.models.note_auto import AutoConversation
 from backend.app.services.note_auto_ingest import STATUSES, finish_file_branch, source_view
@@ -257,6 +258,7 @@ def note_source_detail(
     return templates.TemplateResponse(
         request=request, name="note_source_detail.html", context={
             "auto_view": source_view(db, source),
+            "answer_html": source_answer_html(source.answer),
             "source": source, "badges": badges[source.id],
             "versions": versions, "version_count": total,
             "current_version": current_version,

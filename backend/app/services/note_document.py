@@ -1,6 +1,6 @@
 """Textbook document rendering; originals and history remain separate."""
 import re
-from markupsafe import Markup
+from markupsafe import Markup, escape
 from backend.app.services.note_source_layout import source_blocks
 from backend.app.services.note_editorial_view import editorial_view,table_html
 from backend.app.models.english_note import NoteSource
@@ -103,6 +103,63 @@ def _list_html(items):
     return render(0,base)[0]
 
 
+def pipe_table_at(lines, start):
+    def cells(line):
+        line = line.strip()
+        if not (line.startswith('|') and line.endswith('|')):
+            return []
+        return [cell.strip().replace(r"\|", "|")
+                for cell in re.split(r"(?<!\\)\|", line[1:-1])]
+
+    def next_row(index):
+        while index < len(lines) and not lines[index].strip():
+            index += 1
+        return index
+
+    headers = cells(lines[start])
+    if len(headers) < 2:
+        return None
+    separator = next_row(start + 1)
+    if separator == len(lines):
+        return None
+    divider = cells(lines[separator])
+    if len(divider) != len(headers) or not all(re.fullmatch(r':?-{3,}:?', cell) for cell in divider):
+        return None
+
+    rows = []
+    end = separator + 1
+    while (index := next_row(end)) < len(lines):
+        row = cells(lines[index])
+        if len(row) != len(headers):
+            break
+        rows.append(row)
+        end = index + 1
+    if rows:
+        return {'headers': headers, 'rows': rows}, end
+    return None
+
+
+def source_answer_html(value):
+    lines = value.splitlines(keepends=True)
+    output = []
+    start = index = 0
+    while index < len(lines):
+        match = pipe_table_at(lines, index)
+        if not match:
+            index += 1
+            continue
+        table, end = match
+        output.append(_source_prose(lines[start:index]))
+        output.append(table_html(table, escape))
+        start = index = end
+    output.append(_source_prose(lines[start:]))
+    return Markup('').join(output)
+
+
+def _source_prose(lines):
+    return Markup('<div style="white-space:pre-wrap;overflow-wrap:anywhere">{}</div>').format(''.join(lines))
+
+
 def document_text(value):
     """Escaped prose, lists, and explicit English/translation pairs."""
     if isinstance(value,dict) and value.get('kind') in {'table','examples','source_examples'}:
@@ -117,6 +174,11 @@ def document_text(value):
     pair_at={p['start']:p for p in pairs}
     index=0
     while index<len(lines):
+        if table := pipe_table_at(lines, index):
+            flush()
+            block, index = table
+            output.append(str(table_html(block, rich_text)))
+            continue
         if index in pair_at:
             flush();pair=pair_at[index]
             output.append('<div class="nd-inline-example"><p class="nd-example-en" lang="en">'+str(rich_text(pair['english']))+
