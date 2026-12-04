@@ -1,12 +1,38 @@
-function toggleSidebar() {
-    const sidebar = document.getElementById("sidebar");
+const sidebarLayout = window.matchMedia("(max-width: 900px)");
+const sidebarPreferenceKey = "gptictionary.sidebarExpanded";
+let sidebarExpandedPreference = null;
 
-    if (window.innerWidth <= 900) {
-        sidebar.classList.toggle("open");
-    } else {
-        sidebar.classList.toggle("collapsed");
+function restoreSidebarPreference() {
+    try {
+        const stored = window.localStorage.getItem(sidebarPreferenceKey);
+        sidebarExpandedPreference = stored === "true" ? true : stored === "false" ? false : null;
+    } catch {
+        // The menu still works for the current page if storage is unavailable.
+    }
+    applySidebarPreference();
+}
+
+function applySidebarPreference() {
+    const sidebar = document.getElementById("sidebar");
+    const expanded = sidebarExpandedPreference ?? !sidebarLayout.matches;
+    sidebar.classList.toggle("open", sidebarLayout.matches && expanded);
+    sidebar.classList.toggle("collapsed", !sidebarLayout.matches && !expanded);
+    sidebar.querySelector(".sidebar-toggle").setAttribute("aria-expanded", String(expanded));
+}
+
+function toggleSidebar() {
+    sidebarExpandedPreference = !(sidebarExpandedPreference ?? !sidebarLayout.matches);
+    applySidebarPreference();
+    try {
+        window.localStorage.setItem(sidebarPreferenceKey, String(sidebarExpandedPreference));
+    } catch {
+        // Keep the current page usable if storage is unavailable.
     }
 }
+
+restoreSidebarPreference();
+window.addEventListener("pageshow", restoreSidebarPreference);
+sidebarLayout.addEventListener("change", applySidebarPreference);
 
 (() => {
     if (!document.querySelector('.nd-index, .nd-page')) return;
