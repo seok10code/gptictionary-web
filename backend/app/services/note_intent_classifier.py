@@ -1,6 +1,7 @@
 """Question-only GPT admission for the browser collector."""
 import json
 import os
+import re
 from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -12,11 +13,28 @@ class LearningIntent(BaseModel):
     reason: str = Field(max_length=500)
 
 
+MEDIA_RECOMMENDATION = re.compile(
+    r"(?:(?:그럼|그러면|혹시)\s+)?"
+    r"(?:(?:[\"“‘`]*[A-Za-z][A-Za-z'’-]*(?:[ \t]+[A-Za-z][A-Za-z'’-]*){0,3}[\"”’`]*"
+    r"(?:이?라는|\s+같은)\s*(?:단어|표현)(?:이|가)?|이런\s*표현(?:이|가)?)"
+    r"\s*(?:자주\s*|많이\s*)?나(?:온|오는)\s*)?"
+    r"(?:미드|미국\s*드라마|드라마|시트콤|영화|책)(?:을|를)?\s*"
+    r"추천\s*(?:해\s*(?:줘|주세요|줄\s*수\s*있어(?:요)?|줄래)|좀)?[.!?？\s]*",
+    re.I,
+)
+
+
+def is_media_recommendation(question: str) -> bool:
+    """Recognize standalone recommendation requests with explicit media objects."""
+    return MEDIA_RECOMMENDATION.fullmatch(question.strip()) is not None
+
+
 MEDIA_SCOPE = """Classify the deliverable requested in the current question.
 Requests to recommend a show or choose where to watch it are other, even when the stated
 purpose is studying English or the preceding question was admitted. Examples of other:
 "영어공부 할건데 어떤 미국 드라마가 좋을까", "어디서 하는데 넷 플릭스 쿠팡플레이",
-"그럼 쿠팡플레이에 있는거 추천해줄 거 있나". A followup must continue the actual language
+"그럼 쿠팡플레이에 있는거 추천해줄 거 있나", "diverse라는 단어가 나온 미드 추천해줘".
+An example sentence volunteered in the answer does not change a recommendation request. A followup must continue the actual language
 analysis, not merely refer to the same show. Requests to explain a word or line from a show,
 or extract useful English phrases from supplied dialogue, remain English-learning requests.
 """
@@ -69,6 +87,9 @@ Return a short Korean reason.""" + "\n" + MEDIA_SCOPE
 def classify_learning_intent(
     question: str, parent_question: str | None = None, *, answer: str | None = None,
 ) -> LearningIntent:
+    if is_media_recommendation(question):
+        return LearningIntent(decision="other", evidence_quote="", reason="작품 추천 요청입니다.")
+
     from backend.app.services.note_question_intent import literal_request_target, target_kind
 
     target = literal_request_target(question)

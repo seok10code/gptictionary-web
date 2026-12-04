@@ -5,7 +5,7 @@ from enum import Enum
 from pydantic import BaseModel,ConfigDict,Field,create_model
 from backend.app.services.note_body_writer import body_schema,WRITING_PROMPT
 from backend.app.services.note_source_guard import key as text_key,source_inventory
-from backend.app.services.note_intent_classifier import MEDIA_SCOPE
+from backend.app.services.note_intent_classifier import MEDIA_SCOPE, is_media_recommendation
 
 class Strict(BaseModel):
     model_config=ConfigDict(extra='forbid',str_strip_whitespace=True)
@@ -158,6 +158,12 @@ true이면 실제로 겹치는 학습 대상을 보여주는 구체적인 인용
 def route_pair(turn,previous,candidates):
     # Admission already happened question-only before the answer was uploaded.
     # This stage routes an admitted Q/A into a word entry or a note.
+    if is_media_recommendation(turn['question']):
+        return Route(
+            route='other', note_id=None, followup=False, kind='expression',
+            title='작품 추천', subject='', keywords=[], reason='작품 추천 요청입니다.',
+        )
+
     from backend.app.services.note_question_intent import explicit_target, literal_request_target, target_kind
 
     if target_kind(literal_request_target(turn['question'])) == 'lexical':
