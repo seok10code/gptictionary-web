@@ -1033,6 +1033,8 @@ button:hover {
     }
 
     .sidebar-top {
+        justify-content: flex-start;
+        gap: 12px;
         margin-bottom: 0 !important;
     }
 
@@ -1042,6 +1044,7 @@ button:hover {
     }
 
     .sidebar-toggle {
+        order: -1;
         width: 46px !important;
         height: 46px !important;
         font-size: 22px !important;
