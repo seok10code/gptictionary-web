@@ -5,6 +5,7 @@ from enum import Enum
 from pydantic import BaseModel,ConfigDict,Field,create_model
 from backend.app.services.note_body_writer import body_schema,WRITING_PROMPT
 from backend.app.services.note_source_guard import key as text_key,source_inventory
+from backend.app.services.note_intent_classifier import MEDIA_SCOPE
 
 class Strict(BaseModel):
     model_config=ConfigDict(extra='forbid',str_strip_whitespace=True)
@@ -42,7 +43,7 @@ subject와 title에 영어만 사용하지 않는다. keywords에는 한국어�
 후속 질문은 직전 맥락을 읽고 참조하는 기존 노트로 연결한다. 다른 주제면 followup=false.
 기존 노트 후보의 제목·주제·검색어와 요청을 비교한다. 같은 구체적인 학습 주제를 보완할 때만 note_id를 고른다.
 '영어','문법','정중함','시제 비교' 같은 넓은 공통점만으로 합치지 않는다. 비교 질문은 비교 대상이 같아야 같은 주제다. 현재완료/과거시제와 현재시제/현재진행형은 별도 주제다. 적절한 후보가 없으면 note_id=null로 새 노트를 만든다.
-후보에 없는 노트 번호를 만들지 않는다. 답변에 나온 단어를 자동 단어장 후보로 만들지 않는다.''' + NOTE_METADATA_GUIDANCE
+후보에 없는 노트 번호를 만들지 않는다. 답변에 나온 단어를 자동 단어장 후보로 만들지 않는다.''' + NOTE_METADATA_GUIDANCE + '\n' + MEDIA_SCOPE
 
 EDIT_PROMPT=WRITING_PROMPT+'''
 노트 제목과 모든 소제목은 한국어로 작성한다. 본문 설명과 뜻풀이도 한국어로 쓴다. 영어는 실제 학습 대상 표현과 예문에만 사용한다.
