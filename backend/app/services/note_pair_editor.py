@@ -172,6 +172,21 @@ def route_pair(turn,previous,candidates):
     candidates=[n for n in candidates if compatible_topic(turn['question'],n['title'])]
     parsed=ask(route_schema(candidates),ROUTE_PROMPT,{'incoming':turn,'previous_context':previous,'existing_notes':candidates})
     result=Route.model_validate(parsed.model_dump(mode='json'))
+    if result.route == 'word':
+        from backend.app.services.note_question_intent import explicit_target, target_kind
+        if target_kind(explicit_target(turn)) != 'lexical':
+            review_schema = create_model(
+                'NonWordPairRoute', __base__=route_schema(candidates),
+                route=(Literal['note', 'other'], ...),
+            )
+            reviewed = ask(
+                review_schema,
+                ROUTE_PROMPT + '\n서버가 독립 어휘 요청을 확인하지 못했다. '
+                '문장이나 대사 전체의 뜻을 묻는 경우 note로, 영어 학습 요청이 아니면 other로 판단한다. '
+                '답변이 문장 속 단어를 풀이해도 질문이 문장 전체를 가리키면 문장 해석 노트다.',
+                {'incoming': turn, 'previous_context': previous, 'existing_notes': candidates},
+            )
+            result = Route.model_validate(reviewed.model_dump(mode='json'))
     if result.route=='note' and result.note_id is None and not re.search(r'[가-힣]',result.title):
         raise ValueError('새 노트 제목은 한국어로 작성되어야 합니다.')
     if result.route=='note' and result.subject not in SUBJECT_GROUPS[result.kind]:
@@ -179,9 +194,6 @@ def route_pair(turn,previous,candidates):
     allowed={n['note_id'] for n in candidates}
     if result.note_id is not None and result.note_id not in allowed:raise ValueError('후보 밖의 노트 번호입니다.')
     if result.route!='note' and result.note_id is not None:raise ValueError('노트 분류/대상 번호가 일치하지 않습니다.')
-    if result.route=='word':
-        from backend.app.services.note_question_intent import explicit_target,target_kind
-        if target_kind(explicit_target(turn))!='lexical':raise ValueError('직접 물은 독립 어휘인지 확인이 필요합니다.')
     return result
 
 def empty_document(title):
