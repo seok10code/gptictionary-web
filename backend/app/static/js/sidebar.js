@@ -21,7 +21,11 @@ function applySidebarPreference() {
 }
 
 function toggleSidebar() {
-    sidebarExpandedPreference = !(sidebarExpandedPreference ?? !sidebarLayout.matches);
+    setSidebarPreference(!(sidebarExpandedPreference ?? !sidebarLayout.matches));
+}
+
+function setSidebarPreference(expanded) {
+    sidebarExpandedPreference = expanded;
     applySidebarPreference();
     try {
         window.localStorage.setItem(sidebarPreferenceKey, String(sidebarExpandedPreference));
@@ -33,6 +37,15 @@ function toggleSidebar() {
 restoreSidebarPreference();
 window.addEventListener("pageshow", restoreSidebarPreference);
 sidebarLayout.addEventListener("change", applySidebarPreference);
+
+document.getElementById("sidebar").addEventListener("click", (event) => {
+    const link = event.target.closest("a[href]");
+    if (!sidebarLayout.matches || !link || event.defaultPrevented ||
+        event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
+        return;
+    }
+    setSidebarPreference(false);
+});
 
 (() => {
     if (!document.querySelector('.nd-index, .nd-page')) return;
