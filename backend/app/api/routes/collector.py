@@ -252,6 +252,27 @@ def receive_snapshots(
     }
 
 
+class CollectorStatusRequest(BaseModel):
+    source_ids: list[int] = Field(min_length=1, max_length=10)
+
+
+@router.post("/api/collector/job-status")
+def collector_job_status(
+    payload: CollectorStatusRequest,
+    authorization: str | None = Header(None),
+    db: Session = Depends(get_db),
+):
+    require_collector_auth(authorization)
+    require_allowed_database(db)
+    jobs = db.query(NotePairJob).filter(
+        NotePairJob.channel == "browser", NotePairJob.source_id.in_(payload.source_ids),
+    )
+    return {"jobs": {
+        job.source_id: {"status": job.status, "route": (job.result or {}).get("route")}
+        for job in jobs
+    }}
+
+
 @router.post("/api/collector/sources/{source_id:int}/images")
 async def receive_answer_image(
     source_id: int,
@@ -363,4 +384,5 @@ def receive_mobile_answer(
     return {
         "accepted": True, "job_id": job.id, "status": job.status,
         "note_id": job.note_id, "duplicate": duplicate,
+        "route": (job.result or {}).get("route"),
     }

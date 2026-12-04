@@ -66,7 +66,8 @@ def main(argv=None):
         with Session(engine) as db:
             job=db.get(NotePairJob,args.retry)
             if not job:raise ValueError('작업을 찾을 수 없습니다.')
-            if job.status!='failed':raise ValueError('실패한 작업만 재시도할 수 있습니다.')
+            if job.status not in {'failed', 'review_required'}:
+                raise ValueError('실패하거나 검토가 필요한 작업만 재시도할 수 있습니다.')
             retry_source(db,db.get(NoteSource,job.source_id))
         print('질문 작업 재시도 예약:',args.retry)
 

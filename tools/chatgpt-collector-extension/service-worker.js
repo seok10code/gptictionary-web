@@ -353,6 +353,20 @@ chrome.storage.onChanged.addListener((changes, area) => {
 
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
     if (sender.id !== chrome.runtime.id) return;
+    if (message?.type === 'GPTIC_JOB_STATUS') {
+        const sourceIds = Array.isArray(message.sourceIds)
+            ? [...new Set(message.sourceIds.filter(id => Number.isInteger(id) && id > 0))].slice(0, 10)
+            : [];
+        if (!sourceIds.length) {
+            reply({jobs: {}});
+            return;
+        }
+        const endpoint = GPTIC_CONFIG.endpoint.replace(/\/snapshots$/, '/job-status');
+        postJson(endpoint, {source_ids: sourceIds})
+            .then(reply)
+            .catch(() => reply({error: true}));
+        return true;
+    }
     if (message?.type === 'GPTIC_SYNC_NOW') {
         syncDrafts().then(reply).catch(() => reply({error: '전송 실패'}));
         return true;

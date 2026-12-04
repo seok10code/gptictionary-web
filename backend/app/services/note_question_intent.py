@@ -128,9 +128,9 @@ def requested_word(word, request, turn):
 
 LITERAL_REQUEST = re.compile(
     r"^\s*[\"'“‘`*]*(?P<term>[A-Za-z][A-Za-z'’-]*(?:\s+[A-Za-z][A-Za-z'’-]*){0,3})"
-    r"[\"'”’`*]*\s*(?:의|은|는|이|가)?\s*"
+    r"[\"'”’`*]*\s*(?:의|은|는|이|가|만)?\s*"
     r"(?:(?:무슨\s*)?(?:뜻|의미|용법)(?:이|은|는|가)?\s*(?:좀\s*)?"
-    r"(?:(?:뭐|뭔|무엇|어떤)(?:야|이야|인가요|예요|에요|지|인지|이니|니)?|알려(?:줘|주세요)|설명해(?:줘|주세요))?"
+    r"(?:(?:뭐|뭔|무엇|어떤)(?:야|이야|인가요|예요|에요|지|인지|이니|니)?|이야|야|인가요|알려(?:줘|주세요)|설명해(?:줘|주세요))?"
     r"|뭔\s*말이야)\s*[?？!.~]*\s*$", re.I)
 
 
@@ -213,7 +213,7 @@ def reconcile(plan, turns, requests):
 # Intentionally narrow automatic admission, independent of the model's label.
 # The entire explicitly asked English target must equal the saved headword.
 DIRECT_TARGET = re.compile(
-    r"^(?P<target>[A-Za-z][A-Za-z0-9\s'’.,!?;:()/-]*?)\s*(?:의|은|는|이|가)?\s*"
+    r"^(?P<target>[A-Za-z][A-Za-z0-9\s'’.,!?;:()/-]*?)\s*(?:의|은|는|이|가|만)?\s*"
     r"(?:(?:무슨\s*)?(?:뜻|의미|용법).*$|뭔\s*말.*$)", re.I)
 PARTICLES = {'off','out','up','on','in','over','away','back','down','through','around',
              'across','about','into','after','for','to','with','at','by'}
@@ -237,7 +237,7 @@ def unwrapped(value):
 def explicit_target(turn):
     question=unwrapped(turn['question'])
     # Quotes identify the full question target, not the substring the model preferred.
-    quoted=re.match(r'^["“](.+?)["”]\s*(?:의|은|는|이|가)?\s*(?:뜻|의미|용법)',question)
+    quoted=re.match(r'^["“](.+?)["”]\s*(?:의|은|는|이|가|만)?\s*(?:뜻|의미|용법)',question)
     if quoted:return quoted.group(1)
     question=question.replace('“','"').replace('”','"')
     match=DIRECT_TARGET.fullmatch(question)

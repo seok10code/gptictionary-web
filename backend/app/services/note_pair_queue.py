@@ -7,7 +7,8 @@ from backend.app.models.note_pair_queue import NotePairJob,NotePairLane
 from backend.app.models.english_note import NoteSource
 
 LEASE_SECONDS=300
-TERMINAL={'done','ignored','superseded','legacy'}
+TERMINAL={'done','ignored','superseded','legacy','review_required'}
+PREDECESSOR_COMPLETE = TERMINAL | {'failed'}
 
 def lane_key(cid):return hashlib.sha256(cid.encode()).hexdigest()
 
@@ -68,7 +69,7 @@ def claim(factory):
         candidates=db.query(NotePairJob).filter(
             or_(NotePairJob.status.in_(['waiting','retry']),NotePairJob.status=='running'),
             NotePairJob.available_at<=now,NotePairJob.stable==1,NotePairJob.order_known==1,
-            or_(NotePairJob.previous_question_id.is_(None),latest_status.in_(TERMINAL))
+            or_(NotePairJob.previous_question_id.is_(None),latest_status.in_(PREDECESSOR_COMPLETE))
         ).order_by(NotePairJob.id).limit(100).all()
         for candidate in candidates:
             lane=db.query(NotePairLane).filter_by(key=lane_key(candidate.conversation_id)).with_for_update().one()
@@ -80,7 +81,7 @@ def claim(factory):
                 finish(db,job,lane,'failed',job.result or {},'처리 시도 한도에 도달했습니다. 수동 재시도가 필요합니다.')
                 db.commit();continue
             predecessor=prior_job(db,job)
-            if job.previous_question_id and (not predecessor or predecessor.status not in TERMINAL):continue
+            if job.previous_question_id and (not predecessor or predecessor.status not in PREDECESSOR_COMPLETE):continue
             token=secrets.token_hex(16)
             acquired=db.query(NotePairLane).filter(NotePairLane.key==lane.key,
                 or_(NotePairLane.lease.is_(None),NotePairLane.expires_at<=now)).update(

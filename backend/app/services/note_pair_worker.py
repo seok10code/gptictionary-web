@@ -1,14 +1,14 @@
 """One durable question/answer job per claim. Old conversation worker is not run."""
 import asyncio,copy,hashlib,json,logging,re
 from datetime import datetime
-from sqlalchemy import func, or_, inspect
+from sqlalchemy import or_, inspect
 from sqlalchemy.orm import sessionmaker
 from backend.app.models.english_note import EnglishNote,NoteSection,NoteSource,NoteSourceLink
 from backend.app.models.note_auto import AutoTopic
 from backend.app.models.note_pair_queue import NotePairJob,NotePairDocument,NotePairLane
 from backend.app.services.note_pair_queue import claim,owned,finish,fail,heartbeat,prior_job
 from backend.app.services import note_pair_editor as editor
-from backend.app.services.note_list_tags import key as tag_key, saved_terms
+from backend.app.services.note_list_tags import saved_terms
 
 log=logging.getLogger(__name__)
 
@@ -90,9 +90,8 @@ def save_note(factory,job_id,token,route,document,expected_version,expected_note
     with factory() as db:
         job,lane=owned(db,job_id,token);source=db.get(NoteSource,job.source_id)
         if expected_note_id is None:
-            # Same concrete canonical title is an additional uniqueness guard;
-            # semantic matching remains the routing decision, not a keyword-only merge.
-            if job.channel == 'mobile' or separate:
+            # Independent collector notes use the source identity, even when titles collide.
+            if job.channel in {'browser', 'mobile'} or separate:
                 topic_key = source.source_key
             else:
                 topic_key=hashlib.sha256(('pair-note:'+route.kind+':'+editor.text_key(route.title)).encode()).hexdigest()
@@ -144,32 +143,6 @@ def snapshot_note(factory,note_id,title):
         note=db.get(EnglishNote,note_id)
         if note is None:raise ValueError('대상 노트를 찾지 못했습니다.')
         return existing_document(db,note),note.version
-
-def mobile_note_candidates(factory, kind, subject, tags):
-    with factory() as db:
-        latest_body = db.query(func.substr(NoteSection.body, 1, 1400)).filter(
-            NoteSection.note_id == EnglishNote.id,
-        ).order_by(NoteSection.version.desc()).limit(1).correlate(EnglishNote).scalar_subquery()
-        notes = db.query(EnglishNote, latest_body.label("excerpt")).join(NotePairDocument)
-        checks = [
-            column.contains(tag, autoescape=True)
-            for tag in tags if len(tag_key(tag)) >= 3
-            for column in (EnglishNote.keywords, EnglishNote.title, latest_body)
-        ]
-        matched = notes.filter(or_(*checks)).order_by(
-            EnglishNote.updated_at.desc(), EnglishNote.id.desc(),
-        ).limit(16).all() if checks else []
-        nearby = notes.filter(EnglishNote.kind == kind, EnglishNote.subject == subject).order_by(
-            EnglishNote.updated_at.desc(), EnglishNote.id.desc(),
-        ).limit(8).all()
-        candidates = {}
-        for note, excerpt in matched + nearby:
-            candidates.setdefault(note.id, {
-                "note_id": note.id, "title": note.title, "subject": note.subject,
-                "tags": saved_terms(note.keywords)[:12], "excerpt": excerpt or "",
-            })
-        return list(candidates.values())
-
 
 async def process_word(factory,job_id,token,turn,old_result,words=None,*,mobile_decision=None):
     # Reuse the existing direct-word admission/review and the dictionary service.
@@ -245,18 +218,23 @@ async def process(factory,job_id,token):
             'vocabulary': word[:100] if word else None,
             'vocabulary_quote': quote[:100] if quote else None,
             'reason': decision,
+            'destination': metadata.destination,
         }
-        if decision == 'matched':
+        if metadata.destination == 'word' and decision == 'matched':
             entry = AutoWord(source_id=turn['source_id'], vocabulary=word,
                 requested_meaning=metadata.meaning, requested_part_of_speech=metadata.part_of_speech,
                 requested_usage='', question_quote='')
             await process_word(factory, job_id, token, turn, data['old_result'], words=[entry], mobile_decision=mobile_decision)
             return
+        if metadata.destination != 'note' or word or quote:
+            with factory() as db:
+                job, lane = owned(db, job_id, token)
+                finish(db, job, lane, 'review_required', {'mobile_decision': mobile_decision})
+                db.commit()
+            return
         tags = list(dict.fromkeys(tag.strip() for tag in metadata.tags if 1 < len(tag.strip()) <= 40))
         kind = next(kind for kind, subjects in editor.SUBJECT_GROUPS.items() if metadata.subject in subjects)
-        options = await asyncio.to_thread(mobile_note_candidates, factory, kind, metadata.subject, tags)
-        note_id = await asyncio.to_thread(editor.select_mobile_note, metadata, answer, options)
-        route = editor.Route(route='note', note_id=note_id, followup=False, kind=kind,
+        route = editor.Route(route='note', note_id=None, followup=False, kind=kind,
             title=metadata.title, subject=metadata.subject, keywords=tags, reason='아이폰에서 저장한 답변')
     else:
         route=await asyncio.to_thread(editor.route_pair,turn,data['context'],data['candidates'])
@@ -271,7 +249,12 @@ async def process(factory,job_id,token):
         separate = False
         if route.note_id is not None:
             heartbeat(factory,job_id,token)
-            confirmed = await asyncio.to_thread(editor.confirm_note_merge, turn, document)
+            follows_saved_note = route.followup and any(
+                prior['note_id'] == route.note_id for prior in data['context']
+            )
+            confirmed = (data['channel'] != 'browser' or follows_saved_note) and await asyncio.to_thread(
+                editor.confirm_note_merge, turn, document,
+            )
             if not confirmed:
                 separate = True
                 route = route.model_copy(update={'note_id': None, 'followup': False})

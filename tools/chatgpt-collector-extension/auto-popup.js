@@ -14,6 +14,44 @@
         if (el('dot').className !== cls) el('dot').className = cls;
         text('state', message); text('detail', explanation);
     }
+    const statusLabel = job => {
+        if (job?.status === 'done') {
+            if (job.route === 'word') return '단어장 저장 완료';
+            if (job.route === 'note') return '영어 노트 저장 완료';
+            return '서버 처리 완료';
+        }
+        return ({
+            waiting: '서버 접수 · 처리 대기',
+            running: '서버 처리 중',
+            retry: '서버 재시도 대기',
+            failed: '서버 처리 실패',
+            review_required: '분류 검토 필요',
+            ignored: '수집 제외',
+            superseded: '최신 답변으로 대체됨'
+        })[job?.status] || '서버 접수 · 처리 결과 미확인';
+    };
+    let jobs = {};
+    let checkedAt = 0;
+    let checkedIds = '';
+    async function refreshJobStatus(records) {
+        const ids = records.filter(item => item.synced_at && item.image_source_id)
+            .sort((a, b) => String(b.synced_at).localeCompare(String(a.synced_at)))
+            .slice(0, 5).map(item => item.image_source_id);
+        const key = ids.join(',');
+        if (key === checkedIds && Date.now() - checkedAt < 5000) return;
+        checkedIds = key;
+        checkedAt = Date.now();
+        if (!ids.length) {
+            jobs = {};
+            return;
+        }
+        try {
+            const reply = await chrome.runtime.sendMessage({type: 'GPTIC_JOB_STATUS', sourceIds: ids});
+            jobs = reply?.jobs || {};
+        } catch {
+            jobs = {};
+        }
+    }
     function extras(latest, records, problem = '') {
         const seen = new Set();
         const sent = records.filter(item => item.synced_at).sort((a,b) => String(b.synced_at).localeCompare(String(a.synced_at))).filter(item => {
@@ -21,7 +59,7 @@
             if (seen.has(key)) return false;
             seen.add(key); return true;
         }).slice(0,3);
-        text('receipt-list', sent.length ? sent.map(item => `✓ ${time(item.synced_at)}\n${short(item.question)}`).join('\n\n') : '아직 접수 기록이 없습니다.');
+        text('receipt-list', sent.length ? sent.map(item => `${statusLabel(jobs[item.image_source_id])} · ${time(item.synced_at)}\n${short(item.question)}`).join('\n\n') : '아직 접수 기록이 없습니다.');
         text('checked', latest?.at ? `최근 대화 확인 · ${time(latest.at)}` : '아직 이 페이지의 감지 결과가 없습니다.');
         text('debug', problem);
         if (el('diagnostic').hidden !== !problem) el('diagnostic').hidden = !problem;
@@ -44,6 +82,7 @@
             if (!cid) { extras(null, []); paint(on, on ? '대화를 시작하면 자동으로 감지합니다' : '자동 감지 꺼짐'); return; }
             const latest = all[`gptic:status:${cid}`];
             const records = Object.entries(all).filter(([key,item]) => key.startsWith(`gptic:draft:${cid}:`) && item?.auto_policy === 1).map(([,item])=>item);
+            if (on) await refreshJobStatus(records);
             const pending = records.filter(item=>!item.synced_at && item.classification_state !== 'rejected');
             const sync = all['gptic:sync-status'];
             const stale = latest?.at && Date.now() - Date.parse(latest.at) > 45000;
@@ -68,7 +107,8 @@
                     paint(on, 'GPT가 영어 학습 요청으로 분류하지 않았습니다', question);
                     extras(latest, records, current.classifier_reason || '질문만 보고 영어 학습 요청이 아니라고 판단했습니다.');
                 } else if (current?.synced_at) {
-                    paint(on, '최근 질문 서버 접수 완료', question);
+                    const job = jobs[current.image_source_id];
+                    paint(on, statusLabel(job), question, job?.status === 'failed');
                 } else if (current?.classification_state === 'accepted') {
                     paint(on, 'GPT 분류 완료 · 답변을 서버에 전송 중', question);
                 } else if (current) {
