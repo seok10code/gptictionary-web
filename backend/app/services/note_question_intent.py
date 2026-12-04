@@ -134,9 +134,9 @@ LITERAL_REQUEST = re.compile(
     r"|뭔\s*말이야)\s*[?？!.~]*\s*$", re.I)
 
 
-def literal_request(turn):
+def literal_request_target(question):
     """Recover an explicitly written lexical target, never a word from the answer."""
-    match = LITERAL_REQUEST.fullmatch(turn['question'])
+    match = LITERAL_REQUEST.fullmatch(question)
     if not match:
         return None
     term = match.group('term')
@@ -148,6 +148,13 @@ def literal_request(turn):
     subjects={'i','you','he','she','we','they','it','there'}
     if len(tokens)>1 and ((tokens[0] in auxiliaries and tokens[1] in subjects)
             or tokens[0] in {'please','what','where','when','why','who'}):
+        return None
+    return term
+
+
+def literal_request(turn):
+    term = literal_request_target(turn['question'])
+    if not term:
         return None
     return AutoWord(source_id=turn['source_id'],vocabulary=term.lower(),question_quote=term,
                     requested_meaning='',requested_part_of_speech='',requested_usage='')

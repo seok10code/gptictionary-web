@@ -158,10 +158,9 @@ true이면 실제로 겹치는 학습 대상을 보여주는 구체적인 인용
 def route_pair(turn,previous,candidates):
     # Admission already happened question-only before the answer was uploaded.
     # This stage routes an admitted Q/A into a word entry or a note.
-    from backend.app.services.note_question_intent import explicit_target, literal_request, target_kind
+    from backend.app.services.note_question_intent import explicit_target, literal_request_target, target_kind
 
-    direct = literal_request(turn)
-    if direct and target_kind(direct.vocabulary) == 'lexical':
+    if target_kind(literal_request_target(turn['question'])) == 'lexical':
         return Route(
             route='word', note_id=None, followup=False, kind='expression',
             title='단어 뜻', subject='', keywords=[], reason='현재 질문에서 단어 뜻을 직접 요청함',

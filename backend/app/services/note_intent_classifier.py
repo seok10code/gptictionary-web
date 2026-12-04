@@ -69,6 +69,16 @@ Return a short Korean reason.""" + "\n" + MEDIA_SCOPE
 def classify_learning_intent(
     question: str, parent_question: str | None = None, *, answer: str | None = None,
 ) -> LearningIntent:
+    from backend.app.services.note_question_intent import literal_request_target, target_kind
+
+    target = literal_request_target(question)
+    if target and target_kind(target) == "lexical":
+        return LearningIntent(
+            decision="direct",
+            evidence_quote=target,
+            reason="영어 단어 또는 구동사의 뜻을 직접 물었습니다.",
+        )
+
     from openai import OpenAI
     client = OpenAI(timeout=20.0 if answer else 35.0, max_retries=0)
     data = {

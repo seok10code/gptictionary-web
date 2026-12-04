@@ -3,7 +3,7 @@ importScripts('collector-local.js', 'collector-policy.js');
 let syncing = false;
 const activeImageUploads = new Set();
 const SYNC_STATUS = 'gptic:sync-status';
-const CLASSIFIER_POLICY_VERSION = 3;
+const CLASSIFIER_POLICY_VERSION = 4;
 
 async function postJson(url, body) {
     const controller = new AbortController();
@@ -100,7 +100,7 @@ async function syncDrafts() {
                 && item.source_conversation_id === item.conversation_id
                 && !item.synced_at
                 && (item.classification_state !== 'rejected'
-                    || (item.classifier_policy_version !== CLASSIFIER_POLICY_VERSION && Boolean(item.previous_question_id)))
+                    || (item.classifier_policy_version !== CLASSIFIER_POLICY_VERSION))
                 && all[GPTIC_POLICY.enabledKey] === true
                 && item.auto_policy === 1
                 && item.snapshot_stable === true
