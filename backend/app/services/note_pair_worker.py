@@ -205,21 +205,6 @@ def mobile_word_matches_answer(word, quote, answer):
     return mobile_word_decision(word, quote, answer) == 'matched'
 
 
-async def preferred_followup_note(factory, route, data):
-    """Prefer the immediate predecessor when both texts support the follow-up."""
-    if data['channel'] != 'browser' or not route.followup or not data['context']:
-        return None
-    previous_id = data['context'][-1]['note_id']
-    if previous_id is None or previous_id == route.note_id:
-        return None
-    document, version = snapshot_note(factory, previous_id, route.title)
-    turn = data['turn']
-    if (editor.compatible_topic(turn['question'], document['title'])
-            and await asyncio.to_thread(editor.confirm_note_merge, turn, document)):
-        return previous_id, document, version
-    return None
-
-
 async def process(factory,job_id,token):
     data=load_input(factory,job_id,token);turn=data['turn']
     mobile_decision = None
@@ -262,42 +247,38 @@ async def process(factory,job_id,token):
             finish(db,job,lane,'ignored',{'route':'other','reason':route.reason});db.commit()
     elif route.route=='word':await process_word(factory,job_id,token,turn,data['old_result'])
     else:
+        browser = data['channel'] == 'browser'
         original_candidate = route.note_id
-        preferred = await preferred_followup_note(factory, route, data)
-        if preferred is None:
-            document, version = snapshot_note(factory, route.note_id, route.title)
-        else:
-            preferred_id, document, version = preferred
-            route = route.model_copy(update={'note_id': preferred_id})
-        separate = False
+        context = data['context']
+        previous_note_id = context[-1]['note_id'] if context else None
+        target_id = previous_note_id if browser else original_candidate
+        document, version = snapshot_note(factory, target_id, route.title)
+        confirmed = False
+        if target_id is not None:
+            heartbeat(factory, job_id, token)
+            confirmed = editor.compatible_topic(turn['question'], document['title']) and await asyncio.to_thread(
+                editor.confirm_note_merge, turn, document,
+            )
+
         merge_decision = None
-        if data['channel'] == 'browser':
+        if browser:
             merge_decision = {
                 'candidate_note_id': original_candidate,
-                'selected_note_id': route.note_id,
+                'reviewed_note_id': target_id,
+                'selected_note_id': target_id if confirmed else None,
                 'followup': route.followup,
-                'outcome': 'no_candidate',
+                'outcome': (
+                    'confirmed' if confirmed else 'evidence_rejected' if target_id is not None
+                    else 'not_linked_followup' if original_candidate is not None else 'no_candidate'
+                ),
             }
-        if route.note_id is not None:
-            heartbeat(factory,job_id,token)
-            follows_saved_note = route.followup and any(
-                prior['note_id'] == route.note_id for prior in data['context']
-            )
-            confirmed = preferred is not None or (
-                (data['channel'] != 'browser' or follows_saved_note) and await asyncio.to_thread(
-                    editor.confirm_note_merge, turn, document,
-                )
-            )
-            if merge_decision is not None:
-                merge_decision['outcome'] = (
-                    'not_linked_followup' if not follows_saved_note
-                    else 'confirmed' if confirmed
-                    else 'evidence_rejected'
-                )
-            if not confirmed:
-                separate = True
-                route = route.model_copy(update={'note_id': None, 'followup': False})
-                document,version=snapshot_note(factory,None,route.title)
+        separate = not confirmed and (target_id is not None or original_candidate is not None)
+        if confirmed:
+            route = route.model_copy(update={'note_id': target_id, 'followup': True})
+        else:
+            route = route.model_copy(update={'note_id': None, 'followup': False})
+            if target_id is not None:
+                document, version = snapshot_note(factory, None, route.title)
         heartbeat(factory,job_id,token)
         edited=await asyncio.to_thread(
             editor.edit_pair, turn, document, job_id, append_only=route.note_id is not None,
