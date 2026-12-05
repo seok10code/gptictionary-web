@@ -251,7 +251,12 @@ async def process(factory,job_id,token):
         original_candidate = route.note_id
         context = data['context']
         previous_note_id = context[-1]['note_id'] if context else None
-        target_id = previous_note_id if browser else original_candidate
+        target_id = original_candidate
+        if browser:
+            # Collector linkage gives context, but a standalone note route without
+            # a matching candidate does not request a merge.
+            wants_previous = route.followup or original_candidate == previous_note_id
+            target_id = previous_note_id if wants_previous else None
         document, version = snapshot_note(factory, target_id, route.title)
         confirmed = False
         if target_id is not None:
