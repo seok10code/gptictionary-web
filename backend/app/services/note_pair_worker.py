@@ -205,8 +205,8 @@ def mobile_word_matches_answer(word, quote, answer):
     return mobile_word_decision(word, quote, answer) == 'matched'
 
 
-def preferred_followup_note(factory, route, data):
-    """Use the immediate predecessor when its body confirms the requested pattern."""
+async def preferred_followup_note(factory, route, data):
+    """Prefer the immediate predecessor when both texts support the follow-up."""
     if data['channel'] != 'browser' or not route.followup or not data['context']:
         return None
     previous_id = data['context'][-1]['note_id']
@@ -215,7 +215,7 @@ def preferred_followup_note(factory, route, data):
     document, version = snapshot_note(factory, previous_id, route.title)
     turn = data['turn']
     if (editor.compatible_topic(turn['question'], document['title'])
-            and editor.has_shared_question_pattern(turn['question'], turn['answer'], editor.plain_body(document))):
+            and await asyncio.to_thread(editor.confirm_note_merge, turn, document)):
         return previous_id, document, version
     return None
 
@@ -263,7 +263,7 @@ async def process(factory,job_id,token):
     elif route.route=='word':await process_word(factory,job_id,token,turn,data['old_result'])
     else:
         original_candidate = route.note_id
-        preferred = preferred_followup_note(factory, route, data)
+        preferred = await preferred_followup_note(factory, route, data)
         if preferred is None:
             document, version = snapshot_note(factory, route.note_id, route.title)
         else:
@@ -283,10 +283,7 @@ async def process(factory,job_id,token):
             follows_saved_note = route.followup and any(
                 prior['note_id'] == route.note_id for prior in data['context']
             )
-            pattern_confirmed = data['channel'] == 'browser' and follows_saved_note and (
-                editor.has_shared_question_pattern(turn['question'], turn['answer'], editor.plain_body(document))
-            )
-            confirmed = pattern_confirmed or (
+            confirmed = preferred is not None or (
                 (data['channel'] != 'browser' or follows_saved_note) and await asyncio.to_thread(
                     editor.confirm_note_merge, turn, document,
                 )
@@ -294,7 +291,6 @@ async def process(factory,job_id,token):
             if merge_decision is not None:
                 merge_decision['outcome'] = (
                     'not_linked_followup' if not follows_saved_note
-                    else 'pattern_confirmed' if pattern_confirmed
                     else 'confirmed' if confirmed
                     else 'evidence_rejected'
                 )
