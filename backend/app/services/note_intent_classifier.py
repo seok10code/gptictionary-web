@@ -2,6 +2,7 @@
 import json
 import os
 import re
+import unicodedata
 from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -27,6 +28,16 @@ MEDIA_RECOMMENDATION = re.compile(
 def is_media_recommendation(question: str) -> bool:
     """Recognize standalone recommendation requests with explicit media objects."""
     return MEDIA_RECOMMENDATION.fullmatch(question.strip()) is not None
+
+
+def question_contains_evidence(question: str, evidence: str) -> bool:
+    def normalized(text):
+        text = unicodedata.normalize("NFKC", text).casefold()
+        text = text.translate(str.maketrans({"‘": "'", "’": "'", "“": '"', "”": '"'}))
+        return " ".join(text.split())
+
+    quote = normalized(evidence)
+    return bool(quote and quote in normalized(question))
 
 
 MEDIA_SCOPE = """Classify the deliverable requested in the current question.
@@ -61,8 +72,11 @@ Choose other for unrelated daily conversation, weather/general knowledge, coding
 questions, or a question merely discussing the collector/classifier. English words in the question alone
 are not enough. Choose uncertain if intent is ambiguous; do not guess in favor of admission.
 For direct/followup, evidence_quote must be an exact substring from the current question that supports
-its learning request. For other/uncertain it may be empty. Give a short Korean reason.
+its learning request. Preserve the original spelling and case and quote a shorter exact span if needed.
+Asking which Korean interpretation of an English sentence is correct is direct, even in casual phrasing.
+For other/uncertain it may be empty. Give a short Korean reason.
 Examples:
+- Current: "How are you?는 잘지내? 잖아 근데 how are you still single은 너 아직 싱글이야? 이거야?" -> direct
 - Current: "오늘 날씨가 춥다고 영어로 어떻게 말해?" -> direct
 - Current: "오늘 날씨 어때?" -> other
 - Current: "영어 학습 대화 판별 로직을 어떻게 만들까?" -> other (meta discussion, not learning English)

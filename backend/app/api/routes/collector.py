@@ -136,7 +136,7 @@ def classify_collector_question(
         ).first()
 
     try:
-        from backend.app.services.note_intent_classifier import classify_learning_intent
+        from backend.app.services.note_intent_classifier import classify_learning_intent, question_contains_evidence
         decision = classify_learning_intent(
             payload.question,
             parent_question=parent.question if parent else None,
@@ -147,7 +147,7 @@ def classify_collector_question(
         raise HTTPException(503, "질문 분류를 완료하지 못했습니다. 자동 재시도합니다.") from error
 
     accepted = decision.decision in {"direct", "followup"}
-    if accepted and (not decision.evidence_quote or decision.evidence_quote not in payload.question):
+    if accepted and not question_contains_evidence(payload.question, decision.evidence_quote):
         accepted = False
         decision.reason = "질문 안에서 학습 요청 근거를 확인하지 못했습니다."
     if decision.decision == "followup" and parent is None:
