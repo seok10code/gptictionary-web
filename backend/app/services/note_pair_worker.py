@@ -86,6 +86,27 @@ def load_input(factory,job_id,token):
         info={'channel':job.channel,'turn':turn,'context':context,'candidates':options,'old_result':copy.deepcopy(job.result or {})}
         db.commit();return info
 
+_EARLIER_REFERENCE = re.compile(r'^\s*(?:(?:그럼|그러면|근데|그런데)[,\s]+)?(?:아까|앞에서|이전에)(?=\s|[,，])')
+
+def browser_merge_target(factory, job_id, token, question, candidate_id, previous_note_id, followup):
+    if _EARLIER_REFERENCE.match(question):
+        if candidate_id is None:
+            return None
+        with factory() as db:
+            job, _ = owned(db, job_id, token)
+            if not job.conversation_id:
+                return None
+            earlier = db.query(NotePairJob.id).filter(
+                NotePairJob.conversation_id == job.conversation_id,
+                NotePairJob.channel == job.channel,
+                NotePairJob.id < job.id,
+                NotePairJob.question_id != job.question_id,
+                NotePairJob.status == 'done',
+                NotePairJob.note_id == candidate_id,
+            ).first()
+            return candidate_id if earlier else None
+    return previous_note_id if followup or candidate_id == previous_note_id else None
+
 def save_note(factory,job_id,token,route,document,expected_version,expected_note_id,*,separate=False,mobile_decision=None,merge_decision=None):
     with factory() as db:
         job,lane=owned(db,job_id,token);source=db.get(NoteSource,job.source_id)
@@ -253,10 +274,9 @@ async def process(factory,job_id,token):
         previous_note_id = context[-1]['note_id'] if context else None
         target_id = original_candidate
         if browser:
-            # Collector linkage gives context, but a standalone note route without
-            # a matching candidate does not request a merge.
-            wants_previous = route.followup or original_candidate == previous_note_id
-            target_id = previous_note_id if wants_previous else None
+            target_id = browser_merge_target(
+                factory, job_id, token, turn['question'], original_candidate, previous_note_id, route.followup,
+            )
         document, version = snapshot_note(factory, target_id, route.title)
         confirmed = False
         if target_id is not None:
