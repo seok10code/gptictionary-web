@@ -205,6 +205,21 @@ def mobile_word_matches_answer(word, quote, answer):
     return mobile_word_decision(word, quote, answer) == 'matched'
 
 
+def preferred_followup_note(factory, route, data):
+    """Use the immediate predecessor when its body confirms the requested pattern."""
+    if data['channel'] != 'browser' or not route.followup or not data['context']:
+        return None
+    previous_id = data['context'][-1]['note_id']
+    if previous_id is None or previous_id == route.note_id:
+        return None
+    document, version = snapshot_note(factory, previous_id, route.title)
+    turn = data['turn']
+    if (editor.compatible_topic(turn['question'], document['title'])
+            and editor.has_shared_question_pattern(turn['question'], turn['answer'], editor.plain_body(document))):
+        return previous_id, document, version
+    return None
+
+
 async def process(factory,job_id,token):
     data=load_input(factory,job_id,token);turn=data['turn']
     mobile_decision = None
@@ -247,12 +262,19 @@ async def process(factory,job_id,token):
             finish(db,job,lane,'ignored',{'route':'other','reason':route.reason});db.commit()
     elif route.route=='word':await process_word(factory,job_id,token,turn,data['old_result'])
     else:
-        document,version=snapshot_note(factory,route.note_id,route.title)
+        original_candidate = route.note_id
+        preferred = preferred_followup_note(factory, route, data)
+        if preferred is None:
+            document, version = snapshot_note(factory, route.note_id, route.title)
+        else:
+            preferred_id, document, version = preferred
+            route = route.model_copy(update={'note_id': preferred_id})
         separate = False
         merge_decision = None
         if data['channel'] == 'browser':
             merge_decision = {
-                'candidate_note_id': route.note_id,
+                'candidate_note_id': original_candidate,
+                'selected_note_id': route.note_id,
                 'followup': route.followup,
                 'outcome': 'no_candidate',
             }
