@@ -86,7 +86,7 @@ def load_input(factory,job_id,token):
         info={'channel':job.channel,'turn':turn,'context':context,'candidates':options,'old_result':copy.deepcopy(job.result or {})}
         db.commit();return info
 
-def save_note(factory,job_id,token,route,document,expected_version,expected_note_id,*,separate=False,mobile_decision=None):
+def save_note(factory,job_id,token,route,document,expected_version,expected_note_id,*,separate=False,mobile_decision=None,merge_decision=None):
     with factory() as db:
         job,lane=owned(db,job_id,token);source=db.get(NoteSource,job.source_id)
         if expected_note_id is None:
@@ -134,6 +134,8 @@ def save_note(factory,job_id,token,route,document,expected_version,expected_note
         result = {'route':'note','note_id':note.id,'note_version':note.version,'reason':route.reason}
         if mobile_decision is not None:
             result['mobile_decision'] = mobile_decision
+        if merge_decision is not None:
+            result['merge_decision'] = merge_decision
         finish(db,job,lane,'done',result)
         db.commit()
 
@@ -247,6 +249,13 @@ async def process(factory,job_id,token):
     else:
         document,version=snapshot_note(factory,route.note_id,route.title)
         separate = False
+        merge_decision = None
+        if data['channel'] == 'browser':
+            merge_decision = {
+                'candidate_note_id': route.note_id,
+                'followup': route.followup,
+                'outcome': 'no_candidate',
+            }
         if route.note_id is not None:
             heartbeat(factory,job_id,token)
             follows_saved_note = route.followup and any(
@@ -255,6 +264,12 @@ async def process(factory,job_id,token):
             confirmed = (data['channel'] != 'browser' or follows_saved_note) and await asyncio.to_thread(
                 editor.confirm_note_merge, turn, document,
             )
+            if merge_decision is not None:
+                merge_decision['outcome'] = (
+                    'not_linked_followup' if not follows_saved_note
+                    else 'confirmed' if confirmed
+                    else 'evidence_rejected'
+                )
             if not confirmed:
                 separate = True
                 route = route.model_copy(update={'note_id': None, 'followup': False})
@@ -264,7 +279,7 @@ async def process(factory,job_id,token):
             editor.edit_pair, turn, document, job_id, append_only=route.note_id is not None,
         )
         heartbeat(factory,job_id,token)
-        save_note(factory,job_id,token,route,edited,version,route.note_id,separate=separate,mobile_decision=mobile_decision)
+        save_note(factory,job_id,token,route,edited,version,route.note_id,separate=separate,mobile_decision=mobile_decision,merge_decision=merge_decision)
 
 def job_error_detail(error):
     from openai import BadRequestError
