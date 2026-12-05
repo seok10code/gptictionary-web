@@ -83,7 +83,20 @@ def comparison_targets(question):
     parts=[re.sub(r'[^a-z0-9가-힣]','',p.lower()) for p in match.groups()]
     return frozenset(parts) if all(len(p)>=2 for p in parts) and parts[0]!=parts[1] else None
 
+def explicit_stop_form(text):
+    forms = set()
+    if re.search(r'\bstop(?:s|ped|ping)?\s*(?:\+\s*)?to\s+(?:[a-z]+|동사원형|부정사)', text, re.I):
+        forms.add('infinitive')
+    if re.search(r'\bstop(?:s|ped|ping)?\s*(?:\+\s*)?(?:[a-z]+ing\b|동사\s*-?\s*ing\b|-ing\b|동명사)', text, re.I):
+        forms.add('gerund')
+    return forms.pop() if len(forms) == 1 else None
+
+
 def compatible_topic(question,title):
+    question_form = explicit_stop_form(question)
+    title_form = explicit_stop_form(title)
+    if question_form and title_form and question_form != title_form:
+        return False
     requested=comparison_targets(question)
     if requested is None:return True
     return requested==comparison_targets(title)
@@ -147,10 +160,15 @@ def confirm_note_merge(turn, existing):
 예를 들어 창문을 닫아 달라는 Would you mind 문장과 예약을 다시 확인해 달라는 Would you mind 문장은
 둘 다 Would you mind + 동명사로 부탁하기를 연습할 수 있다. 하이픈이나 문장부호는 판단의 기준이 아니다.
 현재 질문이 다른 용법, 새로운 비교 대상 또는 다른 문장 해석을 요청하면 false다.
+질문에서 직접 묻는 구문과 기존 노트 제목의 핵심 구문을 먼저 대조한다.
+동사가 같아도 뒤에 오는 구조가 바뀌어 뜻이 달라지면 false다. 예를 들어 stop doing은 행동을 그만두는
+용법이고 stop to do는 다른 행동을 하려고 멈추는 용법이다. 두 용법은 서로의 후속으로 병합하지 않는다.
+답변의 비교용 설명이나 예문에 기존 구문이 등장해도, 질문의 중심이 다른 용법이면 병합 근거가 될 수 없다.
 같은 대화, 같은 단어, 또는 넓은 주제만 겹치는 것은 근거가 아니다.
 판단에 쓰인 실제 설명이나 예문이 있는 원문 구간의 번호를 각 목록에서 하나씩 고른다.
 원문을 다시 쓰거나 인용하지 않는다. 근거가 부족하면 same_topic=false, 두 번호는 null이다.""", {
         'question': turn['question'],
+        'existing_title': existing['title'],
         'existing_passages': existing_passages,
         'incoming_passages': incoming_passages,
     })
