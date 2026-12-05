@@ -261,12 +261,18 @@ async def process(factory,job_id,token):
             follows_saved_note = route.followup and any(
                 prior['note_id'] == route.note_id for prior in data['context']
             )
-            confirmed = (data['channel'] != 'browser' or follows_saved_note) and await asyncio.to_thread(
-                editor.confirm_note_merge, turn, document,
+            pattern_confirmed = data['channel'] == 'browser' and follows_saved_note and (
+                editor.has_shared_question_pattern(turn['question'], turn['answer'], editor.plain_body(document))
+            )
+            confirmed = pattern_confirmed or (
+                (data['channel'] != 'browser' or follows_saved_note) and await asyncio.to_thread(
+                    editor.confirm_note_merge, turn, document,
+                )
             )
             if merge_decision is not None:
                 merge_decision['outcome'] = (
                     'not_linked_followup' if not follows_saved_note
+                    else 'pattern_confirmed' if pattern_confirmed
                     else 'confirmed' if confirmed
                     else 'evidence_rejected'
                 )

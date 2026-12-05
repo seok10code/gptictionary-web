@@ -134,6 +134,25 @@ class NoteMergeEvidence(Strict):
     incoming_quote: str
 
 
+FOLLOWUP_PATTERNS = (
+    re.compile(r"\bwould you mind [a-z]+ing(?: [a-z]+){0,12}\?", re.I),
+    re.compile(r"\bhow (?:is|are) (?:[a-z]+ ){1,8}going(?: [a-z]+){0,8}\?", re.I),
+)
+
+
+def has_shared_question_pattern(question, answer, current_body):
+    # Ignore Markdown emphasis around examples while preserving the words.
+    def normalized(text):
+        return re.sub(r"[^\S\n]+", " ", re.sub(r"[*`_]", "", text)).casefold()
+
+    question, answer, current_body = map(normalized, (question, answer, current_body))
+    for pattern in FOLLOWUP_PATTERNS:
+        requested = pattern.search(question)
+        if requested and pattern.search(current_body) and requested.group() in answer:
+            return True
+    return False
+
+
 def confirm_note_merge(turn, existing):
     current_body = plain_body(existing)
     if not current_body.strip() or not turn['answer'].strip():
