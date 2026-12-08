@@ -112,7 +112,7 @@ def save_note(factory,job_id,token,route,document,expected_version,expected_note
         job,lane=owned(db,job_id,token);source=db.get(NoteSource,job.source_id)
         if expected_note_id is None:
             # Independent collector notes use the source identity, even when titles collide.
-            if job.channel in {'browser', 'mobile'} or separate:
+            if job.channel in {'browser', 'mobile', 'chat'} or separate:
                 topic_key = source.source_key
             else:
                 topic_key=hashlib.sha256(('pair-note:'+route.kind+':'+editor.text_key(route.title)).encode()).hexdigest()
@@ -268,7 +268,7 @@ async def process(factory,job_id,token):
             finish(db,job,lane,'ignored',{'route':'other','reason':route.reason});db.commit()
     elif route.route=='word':await process_word(factory,job_id,token,turn,data['old_result'])
     else:
-        browser = data['channel'] == 'browser'
+        browser = data['channel'] in {'browser', 'chat'}
         original_candidate = route.note_id
         context = data['context']
         previous_note_id = context[-1]['note_id'] if context else None

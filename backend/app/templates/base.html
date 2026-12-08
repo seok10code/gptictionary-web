@@ -25,6 +25,7 @@
         </button>
     </div>
 
+    <a href="/chat" {% if request.url.path.startswith("/chat") %}aria-current="page"{% endif %}>💬 <span>AI Chat</span></a>
     <a href="/">🏠 <span>대시보드</span></a>
     <a href="/words">📖 <span>단어장</span></a>
     <a href="/notes">📝 <span>영어 노트</span></a>

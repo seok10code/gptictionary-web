@@ -22,6 +22,7 @@ from backend.app.api.routes.flashcards import router as flashcards_router
 from backend.app.api.routes.notes import router as notes_router
 from backend.app.api.routes.notes_import import router as notes_import_router
 from backend.app.api.routes.collector import router as collector_router
+from backend.app.api.routes.chat import router as chat_router
 
 from backend.app.db.database import get_db
 from backend.app.services.stats_service import get_dashboard_data
@@ -104,6 +105,7 @@ app.include_router(writing.router)
 app.include_router(flashcards_router)
 app.include_router(notes_import_router)
 app.include_router(collector_router)
+app.include_router(chat_router)
 app.include_router(notes_router)
 
 @app.get("/", response_class=HTMLResponse)
