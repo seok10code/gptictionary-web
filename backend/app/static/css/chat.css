@@ -177,16 +177,31 @@ body:has(> .chat-rail) > .content { min-width: 0; }
 }
 
 .chat-copy {
+    position: relative;
     align-self: flex-start;
+    flex: 0 0 auto;
+    width: 2rem;
+    height: 2rem;
     margin-top: -.9rem;
-    padding: .2rem .45rem;
+    padding: 0;
     border: 0;
-    border-radius: .3rem;
+    border-radius: .4rem;
     color: #c1cbc2;
     background: transparent;
-    font-size: .8rem;
     cursor: pointer;
 }
+.chat-copy::before, .chat-copy::after {
+    content: "";
+    position: absolute;
+    box-sizing: border-box;
+    width: .76rem;
+    height: .76rem;
+    border: 1.5px solid currentColor;
+    border-radius: .18rem;
+}
+.chat-copy::before { top: .43rem; left: .77rem; }
+.chat-copy::after { top: .72rem; left: .48rem; background: #111; }
+.chat-copy:hover::after, .chat-copy:focus-visible::after { background: #303730; }
 .chat-question + .chat-copy { align-self: flex-end; }
 .chat-copy:hover, .chat-copy:focus-visible { background: #303730; }
 .chat-copy-buffer { position: fixed; top: 0; left: -9999px; }

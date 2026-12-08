@@ -97,7 +97,7 @@
         const button = document.createElement("button");
         button.type = "button";
         button.className = "chat-copy";
-        button.textContent = "복사";
+        button.title = kind + " 복사";
         button.setAttribute("aria-label", kind + " 복사");
         button.addEventListener("click", async () => {
             try {
