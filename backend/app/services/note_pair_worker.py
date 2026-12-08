@@ -88,6 +88,13 @@ def load_input(factory,job_id,token):
 
 _EARLIER_REFERENCE = re.compile(r'^\s*(?:(?:그럼|그러면|근데|그런데)[,\s]+)?(?:아까|앞에서|이전에)(?=\s|[,，])')
 
+# A form-only reference can name the requested variation without repeating the expression.
+_CHAT_FORM_FOLLOWUP = re.compile(
+    r'^\s*(?:그럼|그러면|그렇다면)[,\s]+'
+    r'(?:(?:이|그)\s*(?:표현|구문)(?:을|를|의)?\s*)?(?:부정형|의문형)(?=\s|[으로은는을를?]|$)'
+)
+
+
 def browser_merge_target(factory, job_id, token, question, candidate_id, previous_note_id, followup):
     if _EARLIER_REFERENCE.match(question):
         if candidate_id is None:
@@ -274,8 +281,10 @@ async def process(factory,job_id,token):
         previous_note_id = context[-1]['note_id'] if context else None
         target_id = original_candidate
         if browser:
+            form_followup = data['channel'] == 'chat' and bool(_CHAT_FORM_FOLLOWUP.match(turn['question']))
             target_id = browser_merge_target(
-                factory, job_id, token, turn['question'], original_candidate, previous_note_id, route.followup,
+                factory, job_id, token, turn['question'], original_candidate, previous_note_id,
+                route.followup or form_followup,
             )
         document, version = snapshot_note(factory, target_id, route.title)
         confirmed = False

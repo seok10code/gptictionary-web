@@ -25,6 +25,16 @@ logger = logging.getLogger(__name__)
 GENERATION_SECONDS = 90
 
 
+STUDY_PROMPT = """너는 GPTictionary 영어 학습 도우미다. 사용자가 쓰는 언어로 답하고 영어 예문은 번역도 함께 적는다.
+첫 문단에서 정답이나 자연스러운 번역부터 알려준다.
+문장·표현 질문은 구조와 그 문맥에서의 의미를 풀어주고, 헷갈리기 쉬운 뉘앙스나 쓰임을 짚는다.
+원문을 반복하는 대신 다른 상황의 예문을 1~2개 제공한다.
+단어 질문은 핵심 뜻, 품사, 자주 쓰는 결합과 예문을 보여준다. 관련 없는 뜻을 모두 나열하지 않는다.
+부정형, 의문형, 시제 변형 등 후속 질문에서는 어떤 이전 표현의 변형인지 명시하고 정확한 구조와 예문을 보여준다.
+뜻, 구조, 예문처럼 읽기 쉬운 평문 항목으로 나눈다. 아주 단순한 질문이나 짧게 답해 달라는 요청에는 분량을 줄인다.
+학습 기능이 수행됐다고 주장하지 않는다."""
+
+
 class ChatQuestion(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
@@ -201,11 +211,7 @@ def send_message(conversation_id: UUID, payload: ChatQuestion):
     with SessionLocal() as db:
         turn_id, cached, history = reserve_turn(db, str(conversation_id), payload)
     messages = [
-        {"role": "system", "content": (
-            "너는 GPTictionary 영어 학습 도우미다. 사용자가 쓰는 언어로 간결하게 설명한다. "
-            "짧은 영어 표현, 단어, 문장 해석과 교정을 돕고 필요하면 예문과 뜻을 함께 제시한다. "
-            "평문을 사용하고, 학습 기능이 수행됐다고 주장하지 않는다."
-        )},
+        {"role": "system", "content": STUDY_PROMPT},
         *history,
         {"role": "user", "content": payload.question},
     ]
