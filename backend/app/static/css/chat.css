@@ -20,45 +20,32 @@
     border-bottom: 1px solid #30302e;
 }
 .chat-toolbar h1 { margin: 0; font-size: 1.15rem; }
-.chat-actions { display: flex; align-items: center; gap: .4rem; }
-.chat-actions > a, .chat-history summary {
-    display: block;
-    border-radius: .55rem;
-    padding: .45rem .55rem;
-    color: inherit;
-    text-decoration: none;
+.sidebar-chat {
+    margin: -.3rem 0 .6rem 1rem;
+    padding-left: .5rem;
+    border-left: 1px solid #40403a;
+    min-width: 0;
+}
+.sidebar.collapsed .sidebar-chat { display: none; }
+.sidebar-chat a, .chat-history summary {
+    padding: .45rem .6rem;
+    margin: 0;
+    border-radius: .5rem;
     font-size: .875rem;
 }
-.chat-history { position: relative; }
-.chat-history summary { cursor: pointer; list-style: none; }
-.chat-history summary::-webkit-details-marker { display: none; }
-.chat-history nav {
-    position: absolute;
-    z-index: 5;
-    top: calc(100% + .4rem);
-    right: 0;
-    width: min(16rem, 70vw);
-    max-height: 45dvh;
-    overflow: auto;
-    padding: .35rem;
-    background: #222321;
-    border: 1px solid var(--chat-edge);
-    border-radius: .65rem;
-}
-.chat-history nav a {
-    display: block;
-    padding: .6rem;
-    color: inherit;
-    text-decoration: none;
-    border-radius: .4rem;
+.sidebar-chat a span {
     overflow: hidden;
-    white-space: nowrap;
     text-overflow: ellipsis;
 }
-.chat-no-history { padding: .6rem; margin: 0; color: #c6c8c2; }
+.sidebar-chat a[aria-current="page"] { background: #30332f; color: #edf2ed; }
+.chat-history summary { color: #d4d4d4; cursor: pointer; }
+.chat-history nav { max-height: min(14rem, 30dvh); overflow: auto; }
+.chat-no-history { padding: .45rem .6rem; margin: 0; color: #c6c8c2; font-size: .875rem; }
 .chat-history a ~ .chat-no-history { display: none; }
-.chat-actions > a:hover, .chat-history summary:hover,
-.chat-history nav a:hover, .chat-history nav a[aria-current] { background: #30332f; }
+@media (max-width: 900px) {
+    #sidebar .sidebar-chat { display: none; }
+    #sidebar.open .sidebar-chat { display: block; }
+}
 
 .chat-panel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .chat-greeting { display: none; margin: 0 0 1.25rem; text-align: center; font-size: clamp(1.3rem, 4vw, 2rem); }

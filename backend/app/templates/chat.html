@@ -1,21 +1,23 @@
 {% extends "base.html" %}
+{% block head %}<link rel="stylesheet" href="/static/css/chat.css?v=3">{% endblock %}
+{% block sidebar_chat %}
+    <section class="sidebar-chat" aria-label="AI Chat 대화">
+        <a href="/chat" {% if not conversation %}aria-current="page"{% endif %}><span>＋ 새 대화</span></a>
+        <details class="chat-history" open>
+            <summary>대화 기록</summary>
+            <nav id="chat-history-list" aria-label="대화 기록">
+                {% for item in conversations %}
+                <a href="/chat/{{ item.id }}" {% if conversation and item.id == conversation.id %}aria-current="page"{% endif %} title="{{ item.title }}"><span>{{ item.title }}</span></a>
+                {% endfor %}
+                <p class="chat-no-history">아직 저장된 대화가 없어요.</p>
+            </nav>
+        </details>
+    </section>
+{% endblock %}
 {% block content %}
-<link rel="stylesheet" href="/static/css/chat.css?v=2">
 <section class="chat-shell{% if not turns %} chat-welcome{% endif %}">
     <header class="chat-toolbar">
         <h1>GPTictionary AI</h1>
-        <div class="chat-actions">
-            <details class="chat-history">
-                <summary>대화 기록</summary>
-                <nav id="chat-history-list" aria-label="대화 기록">
-                    {% for item in conversations %}
-                    <a href="/chat/{{ item.id }}" {% if conversation and item.id == conversation.id %}aria-current="page"{% endif %}>{{ item.title }}</a>
-                    {% endfor %}
-                    <p class="chat-no-history">아직 저장된 대화가 없어요.</p>
-                </nav>
-            </details>
-            <a href="/chat">＋ 새 대화</a>
-        </div>
     </header>
     <div class="chat-panel">
         <h2 class="chat-greeting">어떤 영어 표현이 궁금해?</h2>
@@ -38,7 +40,7 @@
             </form>
             <p id="chat-status" role="status"></p>
         </div>
-        <script src="/static/js/chat.js?v=2" defer></script>
+        <script src="/static/js/chat.js?v=3" defer></script>
     </div>
 </section>
 {% endblock %}

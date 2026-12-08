@@ -39,7 +39,12 @@
         )) return;
         const link = document.createElement("a");
         link.href = path;
-        link.textContent = Array.from(question.split("\n")[0]).slice(0, 100).join("");
+        const label = document.createElement("span");
+        label.textContent = Array.from(question.split("\n")[0]).slice(0, 100).join("");
+        link.title = label.textContent;
+        link.append(label);
+        const newChat = document.querySelector('.sidebar-chat > a[aria-current="page"]');
+        if (newChat) newChat.removeAttribute("aria-current");
         link.setAttribute("aria-current", "page");
         historyList.prepend(link);
     }
