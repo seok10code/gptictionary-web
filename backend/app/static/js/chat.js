@@ -68,7 +68,52 @@
         }
     }
 
-    messages.querySelectorAll(".chat-answer").forEach(linkStudyRecords);
+    async function copyText(text) {
+        if (navigator.clipboard?.writeText) {
+            try {
+                await navigator.clipboard.writeText(text);
+                return;
+            } catch {
+                // The selection fallback also supports private NAS pages served over HTTP.
+            }
+        }
+        const selection = document.createElement("textarea");
+        const previousFocus = document.activeElement;
+        selection.value = text;
+        selection.className = "chat-copy-buffer";
+        document.body.append(selection);
+        try {
+            selection.select();
+            if (!document.execCommand("copy")) throw new Error("Clipboard unavailable");
+        } finally {
+            selection.remove();
+            previousFocus?.focus();
+        }
+    }
+
+    function addCopyButton(message) {
+        const text = message.textContent;
+        const kind = message.classList.contains("chat-question") ? "질문" : "답변";
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "chat-copy";
+        button.textContent = "복사";
+        button.setAttribute("aria-label", kind + " 복사");
+        button.addEventListener("click", async () => {
+            try {
+                await copyText(text);
+                status.textContent = kind + "을 복사했어요.";
+            } catch {
+                status.textContent = "복사하지 못했어요.";
+            }
+        });
+        message.after(button);
+    }
+
+    messages.querySelectorAll(".chat-question, .chat-answer").forEach(message => {
+        addCopyButton(message);
+        if (message.classList.contains("chat-answer")) linkStudyRecords(message);
+    });
 
     function appendMessage(kind, text) {
         const message = document.createElement("p");
@@ -140,6 +185,8 @@
                 reader.releaseLock();
             }
             if (!saved) throw new Error("저장을 확인할 수 없어요. 새로고침해 주세요.");
+            addCopyButton(sent);
+            addCopyButton(reply);
             linkStudyRecords(reply);
             addHistoryLink(question);
             status.textContent = "대화 저장됨";

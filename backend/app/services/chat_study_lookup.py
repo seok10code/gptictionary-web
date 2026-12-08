@@ -14,6 +14,8 @@ _CONTINUATION = re.compile(r'전체(?:에서|로)?|다른\s*(?:대화|채팅)|(?
 _RECORDS = re.compile(r'단어장|(?:영어\s*)?노트|저장한\s*단어')
 _READ = re.compile(r'불러|보여|찾아|검색|있(?:어|나|었|는지)|저장됐|저장했|정리해\s*둔|뭐\s*있')
 _QUOTED = re.compile(r'[`"“]([^`"”\n]{1,80})[`"”]')
+_KOREAN_TARGET = re.compile(r'([가-힣]{2,30}?)(?:이라는|라는|이란|란)\s*(?:단어|표현|구문)')
+_ALIASES = {'토큰': 'token'}
 _ENGLISH = re.compile(r"[A-Za-z]+(?:['’\-][A-Za-z]+)*(?:[ +]+[A-Za-z]+(?:['’\-][A-Za-z]+)*)*")
 
 
@@ -27,6 +29,8 @@ def lookup_request(question, history):
         return None
     quoted = _QUOTED.search(question)
     term = quoted[1].strip() if quoted else max(_ENGLISH.findall(question), key=len, default='')[:80]
+    if not term and (korean := _KOREAN_TARGET.search(question)):
+        term = korean[1]
     words = '단어장' in question or '저장한 단어' in question
     notes = '노트' in question
     return term, historical, notes or not words, words or not notes
@@ -39,11 +43,14 @@ def excerpt(value, limit):
 
 def lookup_answer(db, request):
     term, historical, wants_notes, wants_words = request
+    if historical and not term:
+        return '이전 질문 조회 대상이 확인되지 않았습니다.'
+    terms = list(dict.fromkeys([term, _ALIASES.get(term, term)])) if term else []
     result = [f'“{term}” 학습 기록' if term else '최근 학습 기록']
     if historical:
         questions = db.query(NoteSource.question).filter(NoteSource.question != '')
         if term:
-            questions = questions.filter(NoteSource.question.contains(term, autoescape=True))
+            questions = questions.filter(or_(*(NoteSource.question.contains(value, autoescape=True) for value in terms)))
         rows = questions.order_by(NoteSource.id.desc()).limit(12).all()
         items = list(dict.fromkeys(excerpt(question, 180) for question, in rows))[:4]
         result.append('이전 질문\n' + ('\n'.join('• ' + item for item in items) or '일치하는 질문 기록이 없어요.'))
@@ -51,8 +58,8 @@ def lookup_answer(db, request):
     if wants_notes:
         notes = db.query(EnglishNote)
         if term:
-            notes = notes.filter(or_(EnglishNote.title.contains(term, autoescape=True),
-                                     EnglishNote.keywords.contains(term, autoescape=True)))
+            notes = notes.filter(or_(*(column.contains(value, autoescape=True)
+                                      for value in terms for column in (EnglishNote.title, EnglishNote.keywords))))
         entries = []
         for note in notes.order_by(EnglishNote.updated_at.desc(), EnglishNote.id.desc()).limit(3):
             latest = db.query(NoteSection.body).filter_by(note_id=note.id).order_by(NoteSection.version.desc()).first()
@@ -63,7 +70,7 @@ def lookup_answer(db, request):
     if wants_words:
         words = db.query(Word)
         if term:
-            words = words.filter(or_(Word.vocabulary.contains(term, autoescape=True),
+            words = words.filter(or_(*(Word.vocabulary.contains(value, autoescape=True) for value in terms),
                                      Word.senses.any(WordSense.korean_meaning.contains(term, autoescape=True))))
         entries = []
         for word in words.order_by(Word.updated_at.desc(), Word.id.desc()).limit(5):
