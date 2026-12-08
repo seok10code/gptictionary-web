@@ -71,12 +71,15 @@
     messages.scrollTop = messages.scrollHeight;
     form.addEventListener("submit", async (submit) => {
         submit.preventDefault();
-        const question = input.value.trim();
+        const draft = input.value;
+        const question = draft.trim();
         if (!question || button.disabled) return;
 
         shell.classList.remove("chat-welcome");
         button.disabled = true;
         input.readOnly = true;
+        input.value = "";
+        resizeInput();
         status.textContent = "답변 생성 중…";
         const sent = appendMessage("chat-question", question);
         const reply = appendMessage("chat-answer", "");
@@ -119,11 +122,11 @@
             }
             if (!saved) throw new Error("저장을 확인할 수 없어요. 새로고침해 주세요.");
             addHistoryLink(question);
-            input.value = "";
-            resizeInput();
             status.textContent = "대화 저장됨";
         } catch (error) {
             if (!saved) {
+                input.value = draft;
+                resizeInput();
                 reply.remove();
                 sent.remove();
                 if (!messages.children.length) shell.classList.add("chat-welcome");
