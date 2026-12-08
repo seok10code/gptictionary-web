@@ -38,7 +38,10 @@ def chat_page(request: Request, conversation_id: UUID | None = None, db: Session
     conversation = db.get(ChatConversation, str(conversation_id)) if conversation_id else None
     if conversation_id and not conversation:
         raise HTTPException(404, "대화를 찾을 수 없어요.")
-    conversations = db.query(ChatConversation).order_by(ChatConversation.updated_at.desc()).all()
+    has_turns = db.query(ChatTurn.id).filter(ChatTurn.conversation_id == ChatConversation.id).exists()
+    conversations = db.query(ChatConversation).filter(has_turns).order_by(
+        ChatConversation.updated_at.desc()
+    ).all()
     turns = []
     if conversation:
         turns = db.query(ChatTurn).filter_by(conversation_id=conversation.id).order_by(ChatTurn.id).all()
@@ -49,10 +52,12 @@ def chat_page(request: Request, conversation_id: UUID | None = None, db: Session
 
 
 @router.post("/chat/new")
-def new_chat(db: Session = Depends(get_db)):
+def new_chat(request: Request, db: Session = Depends(get_db)):
     conversation = ChatConversation(id=str(uuid4()))
     db.add(conversation)
     db.commit()
+    if request.headers.get("accept") == "application/json":
+        return {"id": conversation.id}
     return RedirectResponse(f"/chat/{conversation.id}", status_code=303)
 
 

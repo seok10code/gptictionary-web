@@ -4,6 +4,45 @@
     const status = document.getElementById("chat-status");
     const input = form.elements.question;
     const button = form.querySelector("button");
+    const shell = form.closest(".chat-shell");
+    const historyList = document.getElementById("chat-history-list");
+
+    function resizeInput() {
+        input.style.height = "auto";
+        input.style.height = input.scrollHeight + "px";
+    }
+
+    input.addEventListener("input", resizeInput);
+    input.addEventListener("keydown", (key) => {
+        if (key.key !== "Enter" || key.shiftKey || key.isComposing || key.keyCode === 229) return;
+        key.preventDefault();
+        if (!button.disabled && input.value.trim()) form.requestSubmit();
+    });
+
+    async function ensureConversation() {
+        if (form.dataset.conversation) return;
+        const response = await fetch("/chat/new", {
+            method: "POST",
+            headers: {"Accept": "application/json"},
+        });
+        if (response.redirected) throw new Error("로그인한 뒤 다시 보내 주세요.");
+        if (!response.ok) throw new Error("새 대화를 열지 못했어요.");
+        const {id} = await response.json();
+        form.dataset.conversation = id;
+        history.replaceState(null, "", "/chat/" + id);
+    }
+
+    function addHistoryLink(question) {
+        const path = "/chat/" + form.dataset.conversation;
+        if (Array.from(historyList.querySelectorAll("a")).some(link =>
+            link.getAttribute("href") === path
+        )) return;
+        const link = document.createElement("a");
+        link.href = path;
+        link.textContent = Array.from(question.split("\n")[0]).slice(0, 100).join("");
+        link.setAttribute("aria-current", "page");
+        historyList.prepend(link);
+    }
 
     function appendMessage(kind, text) {
         const message = document.createElement("p");
@@ -28,6 +67,7 @@
         const question = input.value.trim();
         if (!question || button.disabled) return;
 
+        shell.classList.remove("chat-welcome");
         button.disabled = true;
         input.readOnly = true;
         status.textContent = "답변 생성 중…";
@@ -37,7 +77,8 @@
         let saved = false;
 
         try {
-            const response = await fetch(form.dataset.endpoint, {
+            await ensureConversation();
+            const response = await fetch("/api/chat/" + form.dataset.conversation + "/turns", {
                 method: "POST",
                 headers: {"Content-Type": "application/json"},
                 body: JSON.stringify({question, request_id: requestId()}),
@@ -70,12 +111,15 @@
                 reader.releaseLock();
             }
             if (!saved) throw new Error("저장을 확인할 수 없어요. 새로고침해 주세요.");
+            addHistoryLink(question);
             input.value = "";
+            resizeInput();
             status.textContent = "대화 저장됨";
         } catch (error) {
             if (!saved) {
                 reply.remove();
                 sent.remove();
+                if (!messages.children.length) shell.classList.add("chat-welcome");
             }
             status.textContent = error.message;
         } finally {
