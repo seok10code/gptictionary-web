@@ -1,4 +1,4 @@
-"""Small display-only labels from stored keywords/headings. No DB/API or mutation."""
+"""Normalize note search tags and derive display labels for older notes."""
 import json
 import re
 import unicodedata
@@ -22,6 +22,26 @@ def saved_terms(value):
     # Flat space-joined metadata cannot safely recover multiword phrases.
     # Preserve it as a phrase, rather than splitting 'be going to' into fragments.
     return re.split(r'[,;，；\n]+',value)
+
+_EDITORIAL_TAGS = {
+    '뜻', '의미', '뜻과사용', '뜻과쓰임', '의미와쓰임', '의미와사용',
+    '의미와용법', '구조설명', '예문',
+}
+
+
+def study_search_tags(incoming, stored):
+    tags = []
+    seen = set()
+    for raw in saved_terms(incoming) + saved_terms(stored):
+        label = ' '.join(raw.split())
+        normalized = key(label)
+        if not normalized or normalized in _GENERIC | _EDITORIAL_TAGS or normalized in seen:
+            continue
+        if 1 < len(label) <= 40:
+            tags.append(label)
+            seen.add(normalized)
+    return tags[:60]
+
 
 def clean(value,title_key):
     if not isinstance(value,str):return ''

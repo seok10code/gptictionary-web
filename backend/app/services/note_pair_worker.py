@@ -8,7 +8,7 @@ from backend.app.models.note_auto import AutoTopic
 from backend.app.models.note_pair_queue import NotePairJob,NotePairDocument,NotePairLane
 from backend.app.services.note_pair_queue import claim,owned,finish,fail,heartbeat,prior_job
 from backend.app.services import note_pair_editor as editor
-from backend.app.services.note_list_tags import saved_terms
+from backend.app.services.note_list_tags import saved_terms, study_search_tags
 
 log=logging.getLogger(__name__)
 
@@ -145,7 +145,7 @@ def save_note(factory,job_id,token,route,document,expected_version,expected_note
             note=db.query(EnglishNote).filter_by(topic_key=topic_key).with_for_update().first()
             if note:raise VersionConflict('동시에 같은 노트가 생성되었습니다.')
             note=EnglishNote(topic_key=topic_key,title=document['title'],kind=route.kind,
-                subject=route.subject,keywords=' '.join(route.keywords),version=0,studied_version=0)
+                subject=route.subject,keywords='',version=0,studied_version=0)
             db.add(note);db.flush()
         else:
             note=db.query(EnglishNote).filter_by(id=expected_note_id).with_for_update().one()
@@ -165,7 +165,10 @@ def save_note(factory,job_id,token,route,document,expected_version,expected_note
         # A later answer cannot silently move an existing note to another subject.
         if expected_note_id is None:
             note.title=route.title;note.subject=route.subject;note.kind=route.kind
-        if job.channel == 'mobile' or (note.keywords or '').lstrip().startswith('['):
+        if job.channel in {'browser', 'chat'}:
+            tags = study_search_tags(route.keywords, note.keywords)
+            note.keywords = json.dumps(tags, ensure_ascii=False)
+        elif job.channel == 'mobile' or (note.keywords or '').lstrip().startswith('['):
             tags = list(dict.fromkeys(saved_terms(note.keywords) + route.keywords))
             note.keywords = json.dumps(tags[-60:], ensure_ascii=False)
         else:
