@@ -95,6 +95,25 @@ _CHAT_FORM_FOLLOWUP = re.compile(
 )
 
 
+_SUPPOSED_TO = re.compile(r'\bsupposed\s+to(?![a-z])', re.I)
+_NEGATIVE_SUPPOSED_TO = re.compile(
+    r"\b(?:(?:am|is|are|was|were)\s+not|(?:is|are|was|were)n['’]t|['’](?:m|s|re)\s+not)"
+    r"\s+supposed\s+to\b",
+    re.I,
+)
+
+
+def confirms_chat_negative_form(turn, previous, document):
+    question = turn['question']
+    return bool(
+        _CHAT_FORM_FOLLOWUP.match(question)
+        and re.search(r'부정형', question)
+        and _SUPPOSED_TO.search(previous['question'])
+        and _SUPPOSED_TO.search(editor.plain_body(document))
+        and _NEGATIVE_SUPPOSED_TO.search(turn['answer'].replace('*', '').replace('`', ''))
+    )
+
+
 def browser_merge_target(factory, job_id, token, question, candidate_id, previous_note_id, followup):
     if _EARLIER_REFERENCE.match(question):
         if candidate_id is None:
@@ -288,11 +307,16 @@ async def process(factory,job_id,token):
             )
         document, version = snapshot_note(factory, target_id, route.title)
         confirmed = False
+        form_confirmed = False
         if target_id is not None:
             heartbeat(factory, job_id, token)
-            confirmed = editor.compatible_topic(turn['question'], document['title']) and await asyncio.to_thread(
-                editor.confirm_note_merge, turn, document,
-            )
+            if editor.compatible_topic(turn['question'], document['title']):
+                form_confirmed = (
+                    data['channel'] == 'chat'
+                    and target_id == previous_note_id
+                    and confirms_chat_negative_form(turn, context[-1], document)
+                )
+                confirmed = form_confirmed or await asyncio.to_thread(editor.confirm_note_merge, turn, document)
 
         merge_decision = None
         if browser:
@@ -302,7 +326,8 @@ async def process(factory,job_id,token):
                 'selected_note_id': target_id if confirmed else None,
                 'followup': route.followup,
                 'outcome': (
-                    'confirmed' if confirmed else 'evidence_rejected' if target_id is not None
+                    'pattern_confirmed' if form_confirmed else 'confirmed' if confirmed
+                    else 'evidence_rejected' if target_id is not None
                     else 'not_linked_followup' if original_candidate is not None else 'no_candidate'
                 ),
             }
