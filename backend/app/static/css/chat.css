@@ -24,14 +24,18 @@
     flex: 0 0 auto;
     align-self: flex-start;
     position: sticky;
-    z-index: 5;
     top: 0;
-    padding: .85rem .4rem;
+    padding: .85rem .5rem;
     color: #eeede9;
 }
 body:has(> .chat-rail) > .content { min-width: 0; }
-.chat-history { position: relative; }
+.chat-history[open] {
+    width: clamp(11rem, 15vw, 18rem);
+    padding-right: .75rem;
+    border-right: 1px solid #353832;
+}
 .chat-history summary {
+    width: fit-content;
     list-style: none;
     cursor: pointer;
     white-space: nowrap;
@@ -42,19 +46,12 @@ body:has(> .chat-rail) > .content { min-width: 0; }
     font-size: .85rem;
 }
 .chat-history summary::-webkit-details-marker { display: none; }
-.chat-list-drawer {
-    position: absolute;
-    inset: 0 auto auto calc(100% + .35rem);
-    width: min(15rem, 70vw);
-    max-height: min(70dvh, 32rem);
+.chat-list-column {
+    margin-top: .8rem;
+    max-height: calc(100dvh - 5rem);
     overflow: auto;
-    padding: .45rem;
-    background: #222622;
-    border: 1px solid #484e46;
-    border-radius: .6rem;
-    box-shadow: 0 .5rem 1.5rem #0006;
 }
-.chat-list-drawer a {
+.chat-list-column a {
     display: block;
     padding: .55rem .65rem;
     border-radius: .45rem;
@@ -62,15 +59,15 @@ body:has(> .chat-rail) > .content { min-width: 0; }
     color: inherit;
     text-decoration: none;
 }
-.chat-list-drawer a:hover, .chat-list-drawer a[aria-current="page"] { background: #303730; }
+.chat-list-column a:hover, .chat-list-column a[aria-current="page"] { background: #303730; }
 .chat-new-link { border-bottom: 1px solid #484e46; margin-bottom: .35rem; }
-.chat-list-drawer nav a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-list-column nav a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat-no-history { padding: .45rem .6rem; margin: 0; color: #c6c8c2; font-size: .875rem; }
 .chat-history a ~ .chat-no-history { display: none; }
 @media (max-width: 900px) {
-    .chat-rail { position: relative; padding: .3rem 1rem; }
-    .chat-history { display: inline-block; }
-    .chat-list-drawer { inset: calc(100% + .35rem) auto auto 0; }
+    .chat-rail { position: static; padding: .3rem 1rem; }
+    .chat-history[open] { width: auto; padding-right: 0; border-right: 0; }
+    .chat-list-column { max-height: 35dvh; }
 }
 
 .chat-panel { flex: 1; min-height: 0; display: flex; flex-direction: column; }

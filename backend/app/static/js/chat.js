@@ -7,14 +7,7 @@
     const shell = form.closest(".chat-shell");
     const historyList = document.getElementById("chat-history-list");
     const historyTab = historyList.closest("details");
-    document.addEventListener("click", (event) => {
-        if (historyTab.open && !historyTab.contains(event.target)) historyTab.open = false;
-    });
-    document.addEventListener("keydown", (event) => {
-        if (event.key !== "Escape" || !historyTab.open) return;
-        historyTab.open = false;
-        historyTab.querySelector("summary").focus();
-    });
+    if (window.matchMedia("(max-width: 900px)").matches) historyTab.open = false;
 
     function resizeInput() {
         input.style.height = "auto";

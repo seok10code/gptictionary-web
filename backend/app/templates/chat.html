@@ -1,10 +1,10 @@
 {% extends "base.html" %}
-{% block head %}<link rel="stylesheet" href="/static/css/chat.css?v=5">{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/css/chat.css?v=6">{% endblock %}
 {% block secondary_sidebar %}
     <aside class="chat-rail" aria-label="AI Chat 대화">
-        <details class="chat-history">
+        <details class="chat-history" open>
             <summary>리스트</summary>
-            <div class="chat-list-drawer">
+            <div class="chat-list-column">
                 <a class="chat-new-link" href="/chat" {% if not conversation %}aria-current="page"{% endif %}>＋ 새 대화</a>
                 <nav id="chat-history-list" aria-label="대화 기록">
                     {% for item in conversations %}
@@ -42,7 +42,7 @@
             </form>
             <p id="chat-status" role="status"></p>
         </div>
-        <script src="/static/js/chat.js?v=5" defer></script>
+        <script src="/static/js/chat.js?v=6" defer></script>
     </div>
 </section>
 {% endblock %}
