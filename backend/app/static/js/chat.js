@@ -6,9 +6,15 @@
     const button = form.querySelector("button");
     const shell = form.closest(".chat-shell");
     const historyList = document.getElementById("chat-history-list");
-    if (window.matchMedia("(max-width: 900px)").matches) {
-        historyList.closest("details").open = false;
-    }
+    const historyTab = historyList.closest("details");
+    document.addEventListener("click", (event) => {
+        if (historyTab.open && !historyTab.contains(event.target)) historyTab.open = false;
+    });
+    document.addEventListener("keydown", (event) => {
+        if (event.key !== "Escape" || !historyTab.open) return;
+        historyTab.open = false;
+        historyTab.querySelector("summary").focus();
+    });
 
     function resizeInput() {
         input.style.height = "auto";
@@ -46,7 +52,7 @@
         label.textContent = Array.from(question.split("\n")[0]).slice(0, 100).join("");
         link.title = label.textContent;
         link.append(label);
-        const newChat = document.querySelector('.chat-rail > a[aria-current="page"]');
+        const newChat = document.querySelector('.chat-new-link[aria-current="page"]');
         if (newChat) newChat.removeAttribute("aria-current");
         link.setAttribute("aria-current", "page");
         historyList.prepend(link);
