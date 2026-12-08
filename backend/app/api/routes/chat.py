@@ -18,6 +18,7 @@ from backend.app.core.templates import templates
 from backend.app.db.database import SessionLocal, get_db
 from backend.app.models.chat import ChatConversation, ChatTurn
 from backend.app.models.english_note import NoteSource
+from backend.app.services.chat_study_lookup import lookup_answer, lookup_request
 from backend.app.services.note_pair_queue import enqueue
 
 router = APIRouter()
@@ -115,7 +116,7 @@ def reserve_turn(db, conversation_id, payload):
     return turn_id, None, messages
 
 
-def finish_turn(conversation_id, turn_id, answer):
+def finish_turn(conversation_id, turn_id, answer, *, record_lookup=False):
     with SessionLocal() as db:
         conversation = db.query(ChatConversation).filter_by(id=conversation_id).with_for_update().one()
         turn = db.get(ChatTurn, turn_id)
@@ -126,24 +127,26 @@ def finish_turn(conversation_id, turn_id, answer):
             db.commit()
             return False
 
-        previous = db.query(ChatTurn).filter(
-            ChatTurn.conversation_id == conversation_id, ChatTurn.status == "done", ChatTurn.id < turn_id
-        ).order_by(ChatTurn.id.desc()).first()
-        source = NoteSource(
-            source_key=hashlib.sha256(f"internal-chat:{turn.request_id}".encode()).hexdigest(),
-            conversation_id=f"internal-chat:{conversation_id}",
-            message_id=turn.request_id,
-            collection="GPTictionary AI Chat",
-            question=turn.question,
-            answer=answer,
-        )
-        db.add(source)
-        db.flush()
-        enqueue(db, source, "chat", {
-            "snapshot_stable": True,
-            "order_known": True,
-            "previous_question_id": previous.request_id if previous else None,
-        })
+        if not record_lookup:
+            previous = db.query(ChatTurn).join(NoteSource, NoteSource.message_id == ChatTurn.request_id).filter(
+                NoteSource.conversation_id == f"internal-chat:{conversation_id}",
+                ChatTurn.conversation_id == conversation_id, ChatTurn.status == "done", ChatTurn.id < turn_id
+            ).order_by(ChatTurn.id.desc()).first()
+            source = NoteSource(
+                source_key=hashlib.sha256(f"internal-chat:{turn.request_id}".encode()).hexdigest(),
+                conversation_id=f"internal-chat:{conversation_id}",
+                message_id=turn.request_id,
+                collection="GPTictionary AI Chat",
+                question=turn.question,
+                answer=answer,
+            )
+            db.add(source)
+            db.flush()
+            enqueue(db, source, "chat", {
+                "snapshot_stable": True,
+                "order_known": True,
+                "previous_question_id": previous.request_id if previous else None,
+            })
         turn.answer = answer
         turn.status = "done"
         conversation.updated_at = datetime.utcnow()
@@ -151,14 +154,34 @@ def finish_turn(conversation_id, turn_id, answer):
         return True
 
 
+def read_study_lookup(lookup):
+    with SessionLocal() as db:
+        return lookup_answer(db, lookup)
+
+
 def event(kind, **data):
     return f"data: {json.dumps({'kind': kind, **data}, ensure_ascii=False)}\n\n"
 
 
-async def stream_answer(conversation_id, turn_id, messages, cached):
+async def stream_answer(conversation_id, turn_id, messages, cached, lookup=None):
     if cached is not None:
         yield event("delta", text=cached)
         yield event("saved")
+        return
+
+    if lookup is not None:
+        try:
+            answer = await run_in_threadpool(read_study_lookup, lookup)
+            saved = await run_in_threadpool(finish_turn, conversation_id, turn_id, answer, record_lookup=True)
+        except Exception:
+            logger.exception("Study lookup failed for chat turn %s", turn_id)
+            await run_in_threadpool(finish_turn, conversation_id, turn_id, None)
+            saved = False
+        if saved:
+            yield event("delta", text=answer)
+            yield event("saved")
+        else:
+            yield event("error", text="학습 기록을 불러오지 못했어요. 다시 시도해 주세요.")
         return
 
     parts = []
@@ -213,13 +236,14 @@ def send_message(conversation_id: UUID, payload: ChatQuestion):
         raise HTTPException(503, "서버의 OPENAI_API_KEY 설정을 확인해 주세요.")
     with SessionLocal() as db:
         turn_id, cached, history = reserve_turn(db, str(conversation_id), payload)
+    lookup = lookup_request(payload.question, history) if cached is None else None
     messages = [
         {"role": "system", "content": STUDY_PROMPT},
         *history,
         {"role": "user", "content": payload.question},
     ]
     return StreamingResponse(
-        stream_answer(str(conversation_id), turn_id, messages, cached),
+        stream_answer(str(conversation_id), turn_id, messages, cached, lookup),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"},
     )

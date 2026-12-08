@@ -51,6 +51,25 @@
         historyList.prepend(link);
     }
 
+    function linkStudyRecords(message) {
+        const lines = message.textContent.split("\n");
+        if (!lines.some(line => /^\/(?:notes\/\d+|words\?keyword=[^\s]+)$/.test(line))) return;
+        message.replaceChildren();
+        for (const [index, line] of lines.entries()) {
+            if (index) message.append("\n");
+            if (!/^\/(?:notes\/\d+|words\?keyword=[^\s]+)$/.test(line)) {
+                message.append(line);
+                continue;
+            }
+            const link = document.createElement("a");
+            link.href = line;
+            link.textContent = line.startsWith("/notes/") ? "노트 열기" : "단어장 열기";
+            message.append(link);
+        }
+    }
+
+    messages.querySelectorAll(".chat-answer").forEach(linkStudyRecords);
+
     function appendMessage(kind, text) {
         const message = document.createElement("p");
         message.className = kind;
@@ -121,6 +140,7 @@
                 reader.releaseLock();
             }
             if (!saved) throw new Error("저장을 확인할 수 없어요. 새로고침해 주세요.");
+            linkStudyRecords(reply);
             addHistoryLink(question);
             status.textContent = "대화 저장됨";
         } catch (error) {
