@@ -27,7 +27,6 @@
     </div>
 
     <a href="/chat" {% if request.url.path.startswith("/chat") %}aria-current="page"{% endif %}>💬 <span>AI Chat</span></a>
-    {% block sidebar_chat %}{% endblock %}
     <a href="/">🏠 <span>대시보드</span></a>
     <a href="/words">📖 <span>단어장</span></a>
     <a href="/notes">📝 <span>영어 노트</span></a>
@@ -43,6 +42,8 @@
         <a href="/logout">🚪 <span>로그아웃</span></a>
     </div>
 </div>
+
+{% block secondary_sidebar %}{% endblock %}
 
 <main class="content">
     {% block content %}{% endblock %}

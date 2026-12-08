@@ -1,7 +1,7 @@
 {% extends "base.html" %}
-{% block head %}<link rel="stylesheet" href="/static/css/chat.css?v=3">{% endblock %}
-{% block sidebar_chat %}
-    <section class="sidebar-chat" aria-label="AI Chat 대화">
+{% block head %}<link rel="stylesheet" href="/static/css/chat.css?v=4">{% endblock %}
+{% block secondary_sidebar %}
+    <aside class="chat-rail" aria-label="AI Chat 대화">
         <a href="/chat" {% if not conversation %}aria-current="page"{% endif %}><span>＋ 새 대화</span></a>
         <details class="chat-history" open>
             <summary>대화 기록</summary>
@@ -12,7 +12,7 @@
                 <p class="chat-no-history">아직 저장된 대화가 없어요.</p>
             </nav>
         </details>
-    </section>
+    </aside>
 {% endblock %}
 {% block content %}
 <section class="chat-shell{% if not turns %} chat-welcome{% endif %}">
@@ -40,7 +40,7 @@
             </form>
             <p id="chat-status" role="status"></p>
         </div>
-        <script src="/static/js/chat.js?v=3" defer></script>
+        <script src="/static/js/chat.js?v=4" defer></script>
     </div>
 </section>
 {% endblock %}
