@@ -7,6 +7,7 @@ from sqlalchemy import or_
 from backend.app.models.english_note import EnglishNote, NoteSection, NoteSource
 from backend.app.models.word import Word
 from backend.app.models.word_sense import WordSense
+from backend.app.services.note_scope import note_scope
 
 _HISTORY = re.compile(r'질문\s*(?:한\s*적|했었|했나|했어|했는지)|(?:전에|예전에|지난번에).*?(?:물어|질문)|'
                       r'질문\s*(?:기록|내역)|(?:대화|학습)\s*(?:기록|히스토리)')
@@ -17,6 +18,29 @@ _QUOTED = re.compile(r'[`"“]([^`"”\n]{1,80})[`"”]')
 _KOREAN_TARGET = re.compile(r'([가-힣]{2,30}?)(?:이라는|라는|이란|란)\s*(?:단어|표현|구문)')
 _ALIASES = {'토큰': 'token'}
 _ENGLISH = re.compile(r"[A-Za-z]+(?:['’\-][A-Za-z]+)*(?:[ +]+[A-Za-z]+(?:['’\-][A-Za-z]+)*)*")
+
+
+_COUNT = re.compile(r'몇\s*(?:개|건|단어)|(?:전체|총)\s*(?:개수|건수)|개수|갯수')
+_COUNT_WORDS = re.compile(r'단어(?![가-힣]|\s*뜻)|단어장|저장된\s*단어|단어(?:랑|와|하고|는|가|를|들)')
+_COUNT_NOTES = re.compile(r'노트')
+
+
+def count_request(question):
+    if not _COUNT.search(question):
+        return None
+    words = bool(_COUNT_WORDS.search(question))
+    notes = bool(_COUNT_NOTES.search(question))
+    return (words, notes) if words or notes else None
+
+
+def count_answer(db, request):
+    words, notes = request
+    parts = []
+    if words:
+        parts.append(f"단어 {db.query(Word.id).count():,}개")
+    if notes:
+        parts.append(f"영어 노트 {db.query(EnglishNote.id).filter(note_scope(db)).count():,}개")
+    return "지금 저장된 항목은 " + ", ".join(parts) + "예요."
 
 
 def lookup_request(question, history):
@@ -56,7 +80,7 @@ def lookup_answer(db, request):
         result.append('이전 질문\n' + ('\n'.join('• ' + item for item in items) or '일치하는 질문 기록이 없어요.'))
 
     if wants_notes:
-        notes = db.query(EnglishNote)
+        notes = db.query(EnglishNote).filter(note_scope(db))
         if term:
             notes = notes.filter(or_(*(column.contains(value, autoescape=True)
                                       for value in terms for column in (EnglishNote.title, EnglishNote.keywords))))

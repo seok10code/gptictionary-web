@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session, aliased
 from backend.app.db.database import get_db
 from backend.app.models.note_source_image import NoteSourceImage
 from backend.app.models.english_note import EnglishNote, NoteSection, NoteSourceLink, NoteSource
+from backend.app.services.note_scope import note_scope
 from backend.app.services.note_learning import KINDS, NoteProblem, study_note
 from backend.app.services.note_list_tags import key as tag_key, note_filter_tags, note_tags
 from backend.app.models.note_auto import AutoConversation, AutoTopic
@@ -66,18 +67,6 @@ def check_csrf(request, csrf):
     if (not expected or not hmac.compare_digest(expected, csrf)
             or (origin and urlsplit(origin).netloc != request.url.netloc)):
         raise HTTPException(403, "화면을 새로고침한 뒤 다시 실행해 주세요.")
-
-
-def note_scope(db):
-    managed = db.query(AutoTopic.key).filter(AutoTopic.note_id == EnglishNote.id).exists()
-    current = db.query(AutoTopic.key).join(AutoConversation, AutoConversation.key == AutoTopic.conversation_key).filter(
-        AutoTopic.note_id == EnglishNote.id, AutoTopic.active.is_(True)).exists()
-    # Hide old manual notes while their conversations await their first unified analysis.
-    pending_legacy = db.query(NoteSourceLink.id).join(NoteSource, NoteSource.id == NoteSourceLink.source_id).join(
-        AutoConversation, AutoConversation.conversation_id == NoteSource.conversation_id).filter(
-        NoteSourceLink.note_id == EnglishNote.id, AutoConversation.processed_revision < AutoConversation.revision).exists()
-    paired = db.query(NotePairDocument.note_id).filter(NotePairDocument.note_id == EnglishNote.id).exists()
-    return or_(paired, current, ~managed)
 
 
 def editable_document_text(document):

@@ -18,7 +18,7 @@ from backend.app.core.templates import templates
 from backend.app.db.database import SessionLocal, get_db
 from backend.app.models.chat import ChatConversation, ChatTurn
 from backend.app.models.english_note import NoteSource
-from backend.app.services.chat_study_lookup import lookup_answer, lookup_request
+from backend.app.services.chat_study_lookup import count_answer, count_request, lookup_answer, lookup_request
 from backend.app.services.note_pair_queue import enqueue
 
 router = APIRouter()
@@ -154,6 +154,11 @@ def finish_turn(conversation_id, turn_id, answer, *, record_lookup=False):
         return True
 
 
+def read_record_counts(counts):
+    with SessionLocal() as db:
+        return count_answer(db, counts)
+
+
 def read_study_lookup(lookup):
     with SessionLocal() as db:
         return lookup_answer(db, lookup)
@@ -163,7 +168,7 @@ def event(kind, **data):
     return f"data: {json.dumps({'kind': kind, **data}, ensure_ascii=False)}\n\n"
 
 
-async def stream_answer(conversation_id, turn_id, messages, cached, lookup=None):
+async def stream_answer(conversation_id, turn_id, messages, cached, lookup=None, counts=None):
     if cached is not None:
         yield event("delta", text=cached)
         yield event("saved")
@@ -188,26 +193,30 @@ async def stream_answer(conversation_id, turn_id, messages, cached, lookup=None)
                 )},
                 messages[-1],
             ]
-        async with asyncio.timeout(GENERATION_SECONDS):
-            async with AsyncOpenAI(timeout=30, max_retries=0) as client:
-                stream = await client.chat.completions.create(
-                    model=os.getenv("GPTICTIONARY_CHAT_MODEL") or "gpt-4o-mini",
-                    store=False,
-                    messages=messages, stream=True, max_completion_tokens=1000,
-                )
-                async with stream:
-                    async for chunk in stream:
-                        if chunk.choices:
-                            choice = chunk.choices[0]
-                            if choice.finish_reason:
-                                finish_reason = choice.finish_reason
-                            if choice.delta.content:
-                                parts.append(choice.delta.content)
-                                yield event("delta", text=choice.delta.content)
+        if counts is not None:
+            parts.append(await run_in_threadpool(read_record_counts, counts))
+            finish_reason = "stop"
+        else:
+            async with asyncio.timeout(GENERATION_SECONDS):
+                async with AsyncOpenAI(timeout=30, max_retries=0) as client:
+                    stream = await client.chat.completions.create(
+                        model=os.getenv("GPTICTIONARY_CHAT_MODEL") or "gpt-4o-mini",
+                        store=False,
+                        messages=messages, stream=True, max_completion_tokens=1000,
+                    )
+                    async with stream:
+                        async for chunk in stream:
+                            if chunk.choices:
+                                choice = chunk.choices[0]
+                                if choice.finish_reason:
+                                    finish_reason = choice.finish_reason
+                                if choice.delta.content:
+                                    parts.append(choice.delta.content)
+                                    yield event("delta", text=choice.delta.content)
         answer = "".join(parts).strip()
         if finish_reason != "stop" or not answer:
             raise ValueError("Incomplete chat response")
-        if not await run_in_threadpool(finish_turn, conversation_id, turn_id, answer, record_lookup=lookup is not None):
+        if not await run_in_threadpool(finish_turn, conversation_id, turn_id, answer, record_lookup=lookup is not None or counts is not None):
             raise ValueError("Chat turn expired")
     except (OpenAIError, TimeoutError, ValueError) as error:
         logger.warning("Chat turn %s failed (%s)", turn_id, type(error).__name__)
@@ -225,6 +234,8 @@ async def stream_answer(conversation_id, turn_id, messages, cached, lookup=None)
                 except Exception:
                     logger.error("Could not release chat turn %s", turn_id)
     if saved:
+        if counts is not None:
+            yield event("delta", text=answer)
         yield event("saved")
     else:
         yield event("error", text=failure)
@@ -232,18 +243,19 @@ async def stream_answer(conversation_id, turn_id, messages, cached, lookup=None)
 
 @router.post("/api/chat/{conversation_id}/turns")
 def send_message(conversation_id: UUID, payload: ChatQuestion):
-    if not os.getenv("OPENAI_API_KEY"):
+    counts = count_request(payload.question)
+    if counts is None and not os.getenv("OPENAI_API_KEY"):
         raise HTTPException(503, "서버의 OPENAI_API_KEY 설정을 확인해 주세요.")
     with SessionLocal() as db:
         turn_id, cached, history = reserve_turn(db, str(conversation_id), payload)
-    lookup = lookup_request(payload.question, history) if cached is None else None
+    lookup = lookup_request(payload.question, history) if cached is None and counts is None else None
     messages = [
         {"role": "system", "content": STUDY_PROMPT},
         *history,
         {"role": "user", "content": payload.question},
     ]
     return StreamingResponse(
-        stream_answer(str(conversation_id), turn_id, messages, cached, lookup),
+        stream_answer(str(conversation_id), turn_id, messages, cached, lookup, counts),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"},
     )
