@@ -1,3 +1,4 @@
+{% set desktop_chat_available = request.url.path not in ("/chat", "/login") and not request.url.path.startswith("/chat/") %}
 <!DOCTYPE html>
 <html lang="ko">
 <head>
@@ -13,9 +14,13 @@
 
     <!-- CSS 캐시 무효화 -->
     <link rel="stylesheet" href="/static/css/style.css?v=mobile-menu-left">
+    {% if desktop_chat_available or embedded_chat %}
+    <link rel="stylesheet" href="/static/css/desktop_chat.css">
+    {% endif %}
     {% block head %}{% endblock %}
 </head>
-<body>
+<body{% if embedded_chat %} class="embedded-chat"{% endif %}>
+{% if not embedded_chat %}
 
 <div class="sidebar" id="sidebar">
     <div class="sidebar-top">
@@ -43,12 +48,30 @@
     </div>
 </div>
 
+{% endif %}
+
 {% block secondary_sidebar %}{% endblock %}
 
 <main class="content">
     {% block content %}{% endblock %}
 </main>
 
+{% if desktop_chat_available %}
+<button id="desktop-chat-toggle" type="button" aria-controls="desktop-chat-panel" aria-expanded="false">
+    AI Chat <span aria-hidden="true">▥</span>
+</button>
+<aside id="desktop-chat-panel" aria-label="AI Chat 패널" hidden>
+    <header>
+        <strong>AI Chat</strong>
+        <a id="desktop-chat-full" href="/chat">전체 화면</a>
+        <button id="desktop-chat-close" type="button" aria-label="AI Chat 닫기">×</button>
+    </header>
+    <iframe id="desktop-chat-frame" title="GPTictionary AI Chat"></iframe>
+</aside>
+<script src="/static/js/desktop_chat.js" defer></script>
+{% endif %}
+
+{% if not embedded_chat %}
 <nav class="mobile-bottom-nav" aria-label="모바일 바로가기">
     <a href="/flashcards?mode=random"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="13" height="14" rx="2"/><path d="M3 15V5a2 2 0 0 1 2-2h10M10 11h5m-5 4h5"/></svg><span>플래시카드</span></a>
     <a href="/search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></svg><span>검색</span></a>
@@ -56,6 +79,7 @@
 </nav>
 <script src="/static/js/sidebar.js?v=5"></script>
 <script src="/static/tts.js?v=3"></script>
+{% endif %}
 
 </body>
 </html>

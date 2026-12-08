@@ -48,7 +48,8 @@ class ChatQuestion(BaseModel):
 
 @router.get("/chat")
 @router.get("/chat/{conversation_id}")
-def chat_page(request: Request, conversation_id: UUID | None = None, db: Session = Depends(get_db)):
+def chat_page(request: Request, conversation_id: UUID | None = None, panel: bool = False,
+              db: Session = Depends(get_db)):
     conversation = db.get(ChatConversation, str(conversation_id)) if conversation_id else None
     if conversation_id and not conversation:
         raise HTTPException(404, "대화를 찾을 수 없어요.")
@@ -61,7 +62,7 @@ def chat_page(request: Request, conversation_id: UUID | None = None, db: Session
         turns = db.query(ChatTurn).filter_by(conversation_id=conversation.id).order_by(ChatTurn.id).all()
     return templates.TemplateResponse(
         request=request, name="chat.html",
-        context={"conversation": conversation, "conversations": conversations, "turns": turns},
+        context={"conversation": conversation, "conversations": conversations, "turns": turns, "embedded_chat": panel},
     )
 
 

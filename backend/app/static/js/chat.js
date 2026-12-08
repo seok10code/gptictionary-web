@@ -6,6 +6,16 @@
     const button = form.querySelector("button");
     const shell = form.closest(".chat-shell");
     const historyList = document.getElementById("chat-history-list");
+    const embedded = form.dataset.embedded === "true";
+    function updatePanelLocation() {
+        if (!embedded) return;
+        try {
+            sessionStorage.setItem("gptictionary.chatPanelConversation", form.dataset.conversation);
+        } catch {
+            // The chat still works when browser storage is disabled.
+        }
+    }
+    updatePanelLocation();
     const historyTab = historyList.closest("details");
     if (window.matchMedia("(max-width: 900px)").matches) historyTab.open = false;
 
@@ -31,11 +41,12 @@
         if (!response.ok) throw new Error("새 대화를 열지 못했어요.");
         const {id} = await response.json();
         form.dataset.conversation = id;
-        history.replaceState(null, "", "/chat/" + id);
+        history.replaceState(null, "", "/chat/" + id + (embedded ? "?panel=1" : ""));
+        updatePanelLocation();
     }
 
     function addHistoryLink(question) {
-        const path = "/chat/" + form.dataset.conversation;
+        const path = "/chat/" + form.dataset.conversation + (embedded ? "?panel=1" : "");
         if (Array.from(historyList.querySelectorAll("a")).some(link =>
             link.getAttribute("href") === path
         )) return;
@@ -63,6 +74,10 @@
             }
             const link = document.createElement("a");
             link.href = line;
+            if (embedded) {
+                link.target = "_blank";
+                link.rel = "noopener";
+            }
             link.textContent = line.startsWith("/notes/") ? "노트 열기" : "단어장 열기";
             message.append(link);
         }

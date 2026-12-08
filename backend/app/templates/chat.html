@@ -5,11 +5,11 @@
         <details class="chat-history" open>
             <summary><span class="chat-history-icon" aria-hidden="true"></span>리스트</summary>
             <div class="chat-list-column">
-                <a class="chat-new-link" href="/chat" {% if not conversation %}aria-current="page"{% endif %}>＋ 새 대화</a>
+                <a class="chat-new-link" href="/chat{{ '?panel=1' if embedded_chat else '' }}" {% if not conversation %}aria-current="page"{% endif %}>＋ 새 대화</a>
                 <h2 id="chat-recent-heading">최근 대화</h2>
                 <nav id="chat-history-list" aria-labelledby="chat-recent-heading">
                     {% for item in conversations %}
-                    <a href="/chat/{{ item.id }}" {% if conversation and item.id == conversation.id %}aria-current="page"{% endif %} title="{{ item.title }}"><span>{{ item.title }}</span></a>
+                    <a href="/chat/{{ item.id }}{{ '?panel=1' if embedded_chat else '' }}" {% if conversation and item.id == conversation.id %}aria-current="page"{% endif %} title="{{ item.title }}"><span>{{ item.title }}</span></a>
                     {% endfor %}
                     <p class="chat-no-history">아직 저장된 대화가 없어요.</p>
                 </nav>
@@ -19,9 +19,11 @@
 {% endblock %}
 {% block content %}
 <section class="chat-shell{% if not turns %} chat-welcome{% endif %}">
+    {% if not embedded_chat %}
     <header class="chat-toolbar">
         <h1>GPTictionary AI</h1>
     </header>
+    {% endif %}
     <div class="chat-panel">
         <h2 class="chat-greeting">어떤 영어 표현이 궁금해?</h2>
         <div id="chat-messages" class="chat-messages" aria-label="메시지">
@@ -37,13 +39,13 @@
             {% endfor %}
         </div>
         <div class="chat-compose">
-            <form id="chat-form" data-conversation="{{ conversation.id if conversation else '' }}">
-                <textarea name="question" aria-label="영어 학습 질문" rows="1" maxlength="2000" required placeholder="단어, 문장, 표현을 물어보세요."{% if not turns %} autofocus{% endif %}></textarea>
+            <form id="chat-form" data-conversation="{{ conversation.id if conversation else '' }}"{% if embedded_chat %} data-embedded="true"{% endif %}>
+                <textarea name="question" aria-label="영어 학습 질문" rows="1" maxlength="2000" required placeholder="단어, 문장, 표현을 물어보세요."{% if not turns and not embedded_chat %} autofocus{% endif %}></textarea>
                 <button type="submit" aria-label="보내기" title="보내기">↑</button>
             </form>
             <p id="chat-status" role="status"></p>
         </div>
-        <script src="/static/js/chat.js?v=10" defer></script>
+        <script src="/static/js/chat.js?v=11" defer></script>
     </div>
 </section>
 {% endblock %}
