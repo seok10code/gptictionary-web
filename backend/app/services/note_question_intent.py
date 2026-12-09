@@ -100,6 +100,23 @@ TRANSLATION_TAIL = re.compile(
     r'(?:뭐|뭘|무엇|어떻게|뭔|라고|라|하|해|하지|말하|불러|부르|쓰|써|야|요|줘|알려|지|는|가|까|나요|해요|해줘|표현)*$')
 
 
+_DIRECT_TRANSLATION = re.compile(
+    r'^(?P<term>[가-힣]{1,24}?)[은는이가을를]?\s+영어로\s*'
+    r'(?:뭐야|뭐예요|뭔가요|무엇인가요|뭐라고\s*(?:해|하나요|불러))'
+    r'(?:[?？.!]+(?:\s*[가-힣][가-힣 -]{1,24}[?？]\s*(?:이러던데|라고\s*하던데)?[.!?？]*)?)?$'
+)
+
+
+def direct_translation_target(question):
+    match = _DIRECT_TRANSLATION.fullmatch(question.strip())
+    if not match:
+        return None
+    term = match['term']
+    if re.search(r'(?:했어|싶어|간다|할게|가볼게|하세요|입니다|되다)$', term):
+        return None
+    return term
+
+
 def requested_word(word, request, turn):
     if request.review_required:
         return False
@@ -117,6 +134,9 @@ def requested_word(word, request, turn):
     # Conservative Korean lexical translation gate: isolated term + English-name request.
     # A sentence such as '나 먼저 가볼게 영어로 어떻게 해?' cannot be split into an arbitrary noun.
     question = turn['question'].strip()
+    direct = direct_translation_target(question)
+    if direct is not None:
+        return quote == direct and english_mention(word.vocabulary, turn.get('answer', ''))
     if not question.startswith(quote) or len(quote)>40 or len(quote.split())>4:
         return False
     if re.search(r'(?:할\s*때|할때|가볼게|해주세요|해줘|싶어|했어|할게|할께|할래|할까|해도|인데|거든|합니다|습니까|하세요)', quote):
@@ -287,8 +307,17 @@ def classify_question(turn, before=(), after=()):
     def context(t):return {'question':t['question'],'answer':t.get('answer','')[:6000]}
     payload={'focus_question':context(turn),'context_before':[context(t) for t in before],
              'context_after':[context(t) for t in after]}
+    direct = direct_translation_target(turn['question'])
+    if direct:
+        payload['repair_required'] = (
+            '독립적인 한국어 어휘의 영어 명칭을 직접 묻고 있습니다. '
+            f'질문 속 실제 대상 {direct!r}만 인용하세요. 뒤의 발음 확인은 별도 요청이 아닙니다. '
+            '답변의 기본 표기 한 개를 translation 어휘로 골라 주세요.'
+        )
     try:
         request=bind_request(classify_one(payload),turn)
+        if direct and (request.intent != 'translation' or len(request.words) != 1):
+            return pending_request(turn,'한국어 어휘의 영어 표기 한 개를 확인하지 못했습니다.')
         if request.intent in {'word','mixed'} and any(not lexical_scope_matches(w,turn) for w in request.words):
             return pending_request(turn,'직접 물은 대상 전체와 단어 후보가 일치하는지 확인이 필요합니다.')
         problem=invalid_request(request,turn)
