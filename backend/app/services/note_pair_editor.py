@@ -28,6 +28,9 @@ NOTE_METADATA_GUIDANCE = '''
 한 문장이 대상이면 ‘Have you ever thought about ~?로 경험 묻기’처럼 핵심 구문을 남긴다.
 자막에서 여러 표현을 고른 답변이면 ‘How’d it go?와 help someone out’처럼 대표 학습 표현을 제목에 넣는다.
 주제는 답변에 등장하는 단어가 아니라 질문과 답변의 핵심 학습 목표에 맞춰 고른다.
+예문이 길거나 답변이 번역으로 시작해도, 질문이 특정 요소의 문법적 역할이나 문장 구조를 물으면 문법으로 분류한다.
+예: “Is this what you are saying? 여기서 what 문법 뭐야?”는 관계대명사 what의 쓰임이 중심이며 문법/관계대명사다.
+같은 영어 문장 뒤에 “이 문장 뜻이 뭐야?”만 물으면 문장/문장 해석이다.
 영어 시제 비교는 서로 다른 시제의 차이를 설명할 때 고른다.
 ‘go home에서 to를 쓰지 않는 이유’처럼 문법 규칙이 중심이면 기타 문법이다.
 ‘head와 head out의 뜻과 쓰임’처럼 표현의 쓰임이 중심이면 일상 영어 표현이다.
@@ -187,6 +190,26 @@ be not supposed to는 같은 구문의 기본형과 부정형이다. 새 답변�
     )
 
 
+_EXPLICIT_GRAMMAR = re.compile(
+    r'(?:문법(?:적\s*(?:역할|기능))?|(?:문장\s*)?구조)\s*(?:가|이|는|를|을)?\s*'
+    r'(?:뭐(?:야|예요)?|머(?:야|에요)?|뭔지|무엇|어떻게|설명|알려|분석)',
+    re.I,
+)
+_RELATIVE_WHAT = re.compile(r"""['"‘’“”`*]*\bwhat['"‘’“”`*]*(?:은|는|이|가|의)?\s*문법""", re.I)
+
+
+def grammar_question_metadata(turn):
+    question = turn['question']
+    if not _EXPLICIT_GRAMMAR.search(question):
+        return None
+    if _RELATIVE_WHAT.search(question) and re.search(
+        r"""\bwhat['"‘’“”`*]*(?:은|는|이|가)?\s*(?:선행사를\s*포함한\s*)?관계\s*대명사""",
+        turn['answer'], re.I,
+    ):
+        return '관계대명사', '관계대명사 what의 쓰임'
+    return '기타 문법', None
+
+
 def route_pair(turn,previous,candidates):
     # Admission already happened question-only before the answer was uploaded.
     # This stage routes an admitted Q/A into a word entry or a note.
@@ -222,6 +245,21 @@ def route_pair(turn,previous,candidates):
                 {'incoming': turn, 'previous_context': previous, 'existing_notes': candidates},
             )
             result = Route.model_validate(reviewed.model_dump(mode='json'))
+    grammar = grammar_question_metadata(turn) if result.route == 'note' else None
+    if grammar:
+        subject, title = grammar
+        wrong_target = any(
+            note['note_id'] == result.note_id and note['kind'] != 'grammar' for note in candidates
+        )
+        if result.kind != 'grammar' or title is not None or wrong_target:
+            update = {'kind': 'grammar', 'subject': result.subject if result.kind == 'grammar' and title is None else subject}
+            if title is not None:
+                update['title'] = title
+            if result.kind != 'grammar' or wrong_target:
+                update.update(note_id=None, followup=False)
+            if title and '관계대명사' not in result.keywords:
+                update['keywords'] = ['관계대명사', *result.keywords[:11]]
+            result = result.model_copy(update=update)
     if result.route=='note' and result.note_id is None and not re.search(r'[가-힣]',result.title):
         raise ValueError('새 노트 제목은 한국어로 작성되어야 합니다.')
     if result.route=='note' and result.subject not in SUBJECT_GROUPS[result.kind]:
