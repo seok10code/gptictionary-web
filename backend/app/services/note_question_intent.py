@@ -202,6 +202,9 @@ def bind_request(result, turn):
     if item.intent in {'word','mixed'} and target_kind(target)=='lexical' and target in turn['question']:
         words = [w.model_copy(update={'question_quote':target})
                  if normalize(w.vocabulary).strip()==normalize(target).strip() else w for w in words]
+    direct = direct_translation_target(turn['question'])
+    if item.intent == 'translation' and direct and len(words) == 1:
+        words = [words[0].model_copy(update={'question_quote': direct})]
     return RequestIntent(source_id=turn['source_id'], intent=item.intent, words=words)
 
 
@@ -320,6 +323,8 @@ def classify_question(turn, before=(), after=()):
             return pending_request(turn,'한국어 어휘의 영어 표기 한 개를 확인하지 못했습니다.')
         if request.intent in {'word','mixed'} and any(not lexical_scope_matches(w,turn) for w in request.words):
             return pending_request(turn,'직접 물은 대상 전체와 단어 후보가 일치하는지 확인이 필요합니다.')
+        if direct and not english_mention(request.words[0].vocabulary, turn.get('answer', '')):
+            return pending_request(turn,'선택한 영어 표기가 저장된 답변 원문에 없습니다.')
         problem=invalid_request(request,turn)
         if problem:return pending_request(turn,problem)
         if target_kind(target)=='lexical' and request.intent not in {'word','mixed'}:
