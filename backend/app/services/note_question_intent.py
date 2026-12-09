@@ -5,6 +5,7 @@ import re
 import unicodedata
 from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
+from backend.app.services.english_headword import is_english_headword
 from backend.app.services.note_auto_ai import AutoWord, TopicDraft
 from backend.app.services.note_learning import NoteProblem
 
@@ -129,7 +130,8 @@ def requested_word(word, request, turn):
     if request.intent in {'word','mixed'}:
         # Unlike checking question_quote alone, the actual target must occur in that question span.
         return bool(re.search(r'[A-Za-z]', word.vocabulary)) and english_mention(word.vocabulary, quote)
-    if request.intent != 'translation' or not re.search(r'[가-힣]', quote) or re.search(r'[A-Za-z]', quote):
+    if (request.intent != 'translation' or not is_english_headword(word.vocabulary)
+            or not re.search(r'[가-힣]', quote) or re.search(r'[A-Za-z]', quote)):
         return False
     # Conservative Korean lexical translation gate: isolated term + English-name request.
     # A sentence such as '나 먼저 가볼게 영어로 어떻게 해?' cannot be split into an arbitrary noun.

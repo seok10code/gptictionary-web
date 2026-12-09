@@ -8,6 +8,7 @@ from backend.app.models.word import Word
 from backend.app.models.word_sense import WordSense
 from backend.app.schemas.word import WordCreate, WordUpdate
 from backend.app.services.openai_service import generate_word_info
+from backend.app.services.english_headword import is_english_headword
 from backend.app.crud.quiz import generate_quiz_question_for_word
 from backend.app.crud.word_sense import (
     get_sense_by_key,
@@ -699,6 +700,8 @@ async def search_word(
     requested_usage: str | None = None,
 ):
     vocabulary = vocabulary.strip().lower()
+    if not is_english_headword(vocabulary):
+        return {"found": False, "created": False, "message": "영어 표제어를 확인하지 못했습니다."}
 
     requested_meaning = (
         requested_meaning or ""
@@ -757,14 +760,12 @@ async def search_word(
             ),
         }
 
-    corrected_vocabulary = (
-        ai_result.get(
-            "vocabulary",
-            vocabulary,
-        )
-        .strip()
-        .lower()
-    )
+    corrected_vocabulary = ai_result.get("vocabulary", vocabulary)
+    if isinstance(corrected_vocabulary, str):
+        corrected_vocabulary = corrected_vocabulary.strip().lower()
+
+    if not is_english_headword(corrected_vocabulary):
+        return {"found": False, "created": False, "message": "보정 결과에서 영어 표제어를 확인하지 못했습니다."}
 
     word = get_word_by_vocabulary(
         db,
@@ -897,6 +898,9 @@ def save_extracted_word(
         .strip()
         .lower()
     )
+
+    if not is_english_headword(clean_vocabulary):
+        return {"valid": False, "message": "단어장에는 영어 표제어를 저장해 주세요."}
 
     existing_word = get_word_by_vocabulary(
         db,
