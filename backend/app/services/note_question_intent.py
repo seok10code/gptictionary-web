@@ -103,13 +103,22 @@ TRANSLATION_TAIL = re.compile(
 
 _DIRECT_TRANSLATION = re.compile(
     r'^(?P<term>[가-힣]{1,24}?)[은는이가을를]?\s+영어로\s*'
-    r'(?:뭐야|뭐예요|뭔가요|무엇인가요|뭐라고\s*(?:해|하나요|불러))'
-    r'(?:[?？.!]+(?:\s*[가-힣][가-힣 -]{1,24}[?？]\s*(?:이러던데|라고\s*하던데)?[.!?？]*)?)?$'
+    r'(?:뭐야|뭐애|뭐예요|뭔가요|무엇인가요|뭐라고\s*(?:해|하나요|불러))'
+    r'(?:[?？.!]+|\s+)?(?:\s*[가-힣][가-힣 -]{1,24}[?？]\s*'
+    r'(?:이러던데|라고\s*하던데|이렇게\s*발음하던데)?[.!?？]*)?$'
+)
+
+
+_DIRECT_SPELLING = re.compile(
+    r'^(?P<term>[가-힣]{1,16}?(?:\s+[가-힣]{1,16}?){0,2}?)[은는이가의]?\s+'
+    r'(?:영어\s*)?(?:스펠링|철자)(?:이|가|는)?\s*(?:뭐야|뭐애|뭐예요|뭔가요)'
+    r'(?:[?？.!]+|\s+)*(?:뜻도\s*(?:궁금해|알려줘))?(?:\s*영어로)?[?？.!]*$'
 )
 
 
 def direct_translation_target(question):
-    match = _DIRECT_TRANSLATION.fullmatch(question.strip())
+    question = question.strip()
+    match = _DIRECT_TRANSLATION.fullmatch(question) or _DIRECT_SPELLING.fullmatch(question)
     if not match:
         return None
     term = match['term']
@@ -315,8 +324,8 @@ def classify_question(turn, before=(), after=()):
     direct = direct_translation_target(turn['question'])
     if direct:
         payload['repair_required'] = (
-            '독립적인 한국어 어휘의 영어 명칭을 직접 묻고 있습니다. '
-            f'질문 속 실제 대상 {direct!r}만 인용하세요. 뒤의 발음 확인은 별도 요청이 아닙니다. '
+            '독립적인 한국어 어휘의 영어 명칭 또는 한글로 적은 영어 표현의 철자를 묻고 있습니다. '
+            f'질문 속 실제 대상 {direct!r}만 인용하세요. 발음 확인이나 같은 어휘의 뜻 요청은 하나의 표제어에 포함됩니다. '
             '답변의 기본 표기 한 개를 translation 어휘로 골라 주세요.'
         )
     try:
