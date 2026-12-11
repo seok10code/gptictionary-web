@@ -127,6 +127,47 @@ def direct_translation_target(question):
     return term
 
 
+_SOUND_QUESTION = re.compile(
+    r'^[“"‘\x27`]*(?P<term>[가-힣]{2,16}?(?:[ ]+[가-힣]{1,16}?){0,2}?)[”"’\x27`]*'
+    r'\s*(?:은|는|이|가|의)?\s*(?:무슨\s*)?(?:뜻|의미)(?:이|가|은|는)?\s*'
+    r'(?:뭐야|뭐예요|뭔가요|야|이야|인가요|알려줘|이지)?[?？!.~]*$')
+_DEFINED_TERM = re.compile(
+    r'^(?:(?:응|네|맞아|맞아요)[,.!]?\s*)?'
+    r'(?P<head>[A-Za-z][A-Za-z’\x27-]*(?:[ ]+[A-Za-z][A-Za-z’\x27-]*){0,5})'
+    r'\s*(?:은|는|이란|란|의\s*뜻|[:：—])')
+
+
+def defined_headword(turn):
+    """Only a leading definition is evidence. Never scan examples for new words."""
+    line = re.sub(r'[*_`"“”‘]', '', turn.get('answer', '').strip().split('\n', 1)[0])
+    match = _DEFINED_TERM.match(line.strip())
+    if not match:
+        return None
+    head = match['head'].lower()
+    if target_kind(head) == 'sentence' or re.search(r'\b(?:vs|versus|or)\b', head):
+        return None
+    return head
+
+
+def sound_target(turn):
+    match = _SOUND_QUESTION.fullmatch(turn['question'].strip())
+    if not match or re.search(r'문장|문법|차이|비교|표현|여기서|이거|그거|이게|그게|이건|그건', match['term']):
+        return None
+    return match['term'] if defined_headword(turn) else None
+
+
+def translation_target(turn):
+    return direct_translation_target(turn['question']) or sound_target(turn)
+
+
+def request_kind(turn, target):
+    kind = target_kind(target)
+    if (kind == 'uncertain' and target and literal_request_target(turn['question']) == target
+            and normalize(target) == defined_headword(turn)):
+        return 'lexical'
+    return kind
+
+
 def requested_word(word, request, turn):
     if request.review_required:
         return False
@@ -145,8 +186,10 @@ def requested_word(word, request, turn):
     # Conservative Korean lexical translation gate: isolated term + English-name request.
     # A sentence such as '나 먼저 가볼게 영어로 어떻게 해?' cannot be split into an arbitrary noun.
     question = turn['question'].strip()
-    direct = direct_translation_target(question)
+    direct = translation_target(turn)
     if direct is not None:
+        if sound_target(turn) and normalize(word.vocabulary).strip() != defined_headword(turn):
+            return False
         return quote == direct and english_mention(word.vocabulary, turn.get('answer', ''))
     if not question.startswith(quote) or len(quote)>40 or len(quote.split())>4:
         return False
@@ -210,10 +253,13 @@ def bind_request(result, turn):
     # Source spans belong to the server. A correct headword must match the entire
     # explicit request target; the model's broad quote cannot expand wordbook scope.
     target = explicit_target(turn)
-    if item.intent in {'word','mixed'} and target_kind(target)=='lexical' and target in turn['question']:
+    if item.intent in {'word','mixed'} and request_kind(turn, target)=='lexical' and target in turn['question']:
         words = [w.model_copy(update={'question_quote':target})
                  if normalize(w.vocabulary).strip()==normalize(target).strip() else w for w in words]
-    direct = direct_translation_target(turn['question'])
+    direct = translation_target(turn)
+    if direct and sound_target(turn) and item.intent in {'word','translation'} and len(words) == 1:
+        words = [words[0].model_copy(update={'question_quote':direct, 'vocabulary':words[0].vocabulary.lower()})]
+        return RequestIntent(source_id=turn['source_id'], intent='translation', words=words)
     if item.intent == 'translation' and direct and len(words) == 1:
         words = [words[0].model_copy(update={'question_quote': direct})]
     return RequestIntent(source_id=turn['source_id'], intent=item.intent, words=words)
@@ -301,7 +347,7 @@ def target_kind(target):
 
 def lexical_scope_matches(word, turn):
     target=explicit_target(turn)
-    return (target_kind(target)=='lexical'
+    return (request_kind(turn, target)=='lexical'
             and normalize(word.vocabulary).strip()==normalize(target).strip()
             and normalize(word.question_quote).strip()==normalize(target).strip())
 
@@ -313,21 +359,28 @@ def pending_request(turn, reason):
 
 def classify_question(turn, before=(), after=()):
     target=explicit_target(turn)
-    if target is not None and target_kind(target)=='uncertain':
+    if target is not None and request_kind(turn, target)=='uncertain':
         return pending_request(turn,'자동 저장 범위를 넘는 표현이라 요청 대상 확인이 필요합니다.')
-    if target_kind(target)=='sentence':
+    if request_kind(turn, target)=='sentence':
         # A sentence question cannot grant wordbook scope, even if every AI stage says keep.
         return RequestIntent(source_id=turn['source_id'],intent='note',words=[])
     def context(t):return {'question':t['question'],'answer':t.get('answer','')[:6000]}
     payload={'focus_question':context(turn),'context_before':[context(t) for t in before],
              'context_after':[context(t) for t in after]}
-    direct = direct_translation_target(turn['question'])
-    if direct:
+    direct = translation_target(turn)
+    if direct and not sound_target(turn):
         payload['repair_required'] = (
             '독립적인 한국어 어휘의 영어 명칭 또는 한글로 적은 영어 표현의 철자를 묻고 있습니다. '
             f'질문 속 실제 대상 {direct!r}만 인용하세요. 발음 확인이나 같은 어휘의 뜻 요청은 하나의 표제어에 포함됩니다. '
             '답변의 기본 표기 한 개를 translation 어휘로 골라 주세요.'
         )
+    elif sound_target(turn):
+        payload['repair_required'] = (
+            f'한글 발음 {direct!r}과 답변의 표제어 {defined_headword(turn)!r}가 같은 영어 어휘인지 확인하세요. '
+            '일치할 때만 translation 한 개를 반환하세요. 한국어 뜻의 단순 번역이나 문장, 예문이면 note입니다.'
+        )
+    elif target and request_kind(turn, target)=='lexical' and len(target.split())>1:
+        payload['repair_required'] = '복합명사, 구동사, 관용구라면 직접 물은 표현 전체를 하나의 word로 반환하세요. 완전한 문장이면 note입니다.'
     try:
         request=bind_request(classify_one(payload),turn)
         if direct and (request.intent != 'translation' or len(request.words) != 1):
@@ -338,7 +391,7 @@ def classify_question(turn, before=(), after=()):
             return pending_request(turn,'선택한 영어 표기가 저장된 답변 원문에 없습니다.')
         problem=invalid_request(request,turn)
         if problem:return pending_request(turn,problem)
-        if target_kind(target)=='lexical' and request.intent not in {'word','mixed'}:
+        if request_kind(turn, target)=='lexical' and request.intent not in {'word','mixed'}:
             return pending_request(turn,'명시한 어휘와 의도 분류가 달라 확인이 필요합니다.')
         return request
     except Exception as error:

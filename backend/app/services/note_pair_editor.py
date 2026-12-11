@@ -220,9 +220,9 @@ def route_pair(turn,previous,candidates):
             title='수집 제외', subject='', keywords=[], reason=excluded,
         )
 
-    from backend.app.services.note_question_intent import direct_translation_target, explicit_target, literal_request_target, target_kind
+    from backend.app.services.note_question_intent import translation_target, explicit_target, literal_request_target, request_kind
 
-    if direct_translation_target(turn['question']) or target_kind(literal_request_target(turn['question'])) == 'lexical':
+    if translation_target(turn) or request_kind(turn, literal_request_target(turn['question'])) == 'lexical':
         return Route(
             route='word', note_id=None, followup=False, kind='expression',
             title='단어 뜻', subject='', keywords=[], reason='현재 질문에서 단어 뜻을 직접 요청함',
@@ -232,7 +232,7 @@ def route_pair(turn,previous,candidates):
     parsed=ask(route_schema(candidates),ROUTE_PROMPT,{'incoming':turn,'previous_context':previous,'existing_notes':candidates})
     result=Route.model_validate(parsed.model_dump(mode='json'))
     if result.route == 'word':
-        if target_kind(explicit_target(turn)) != 'lexical':
+        if request_kind(turn, explicit_target(turn)) != 'lexical':
             review_schema = create_model(
                 'NonWordPairRoute', __base__=route_schema(candidates),
                 route=(Literal['note', 'other'], ...),
