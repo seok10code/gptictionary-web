@@ -2,7 +2,8 @@
 import re
 from urllib.parse import urlencode
 
-from sqlalchemy import or_
+from sqlalchemy import func, or_
+from sqlalchemy.orm import aliased
 
 from backend.app.models.english_note import EnglishNote, NoteSection, NoteSource
 from backend.app.models.word import Word
@@ -13,7 +14,7 @@ _HISTORY = re.compile(r'질문\s*(?:한\s*적|했었|했나|했어|했는지)|(?
                       r'질문\s*(?:기록|내역)|(?:대화|학습)\s*(?:기록|히스토리)')
 _CONTINUATION = re.compile(r'전체(?:에서|로)?|다른\s*(?:대화|채팅)|(?:여기|이\s*대화).*말고')
 _RECORDS = re.compile(r'단어장|(?:영어\s*)?노트|저장한\s*단어')
-_READ = re.compile(r'불러|보여|찾아|검색|있(?:어|나|었|는지)|저장됐|저장했|정리해\s*둔|뭐\s*있')
+_READ = re.compile(r'불러|보여|찾아|검색|있(?:어|나|었|는지|잖아|지|나요|습니까)|저장됐|저장했|정리해\s*둔|뭐\s*있')
 _QUOTED = re.compile(r'[`"“]([^`"”\n]{1,80})[`"”]')
 _KOREAN_TARGET = re.compile(r'([가-힣]{2,30}?)(?:이라는|라는|이란|란)\s*(?:단어|표현|구문)')
 _ALIASES = {'토큰': 'token'}
@@ -57,7 +58,7 @@ def lookup_request(question, history):
         term = korean[1]
     words = '단어장' in question or '저장한 단어' in question
     notes = '노트' in question
-    return term, historical, notes or not words, words or not notes
+    return term, historical, notes or not words, words or not notes, question
 
 
 def excerpt(value, limit):
@@ -65,8 +66,50 @@ def excerpt(value, limit):
     return value if len(value) <= limit else value[:limit].rstrip() + '…'
 
 
+def note_records(db, terms, question):
+    revision = aliased(NoteSection)
+    latest_section_id = db.query(revision.id).filter(
+        revision.note_id == EnglishNote.id
+    ).order_by(revision.version.desc()).limit(1).correlate(EnglishNote).scalar_subquery()
+    notes = db.query(EnglishNote, NoteSection.body).outerjoin(
+        NoteSection, NoteSection.id == latest_section_id
+    ).filter(note_scope(db))
+    ordered = notes.order_by(EnglishNote.updated_at.desc(), EnglishNote.id.desc())
+
+    # Prefer a note explicitly named in the question, even if the phrase is absent.
+    named = ordered.filter(
+        func.length(EnglishNote.title) >= 4,
+        func.instr(question.lower(), func.lower(EnglishNote.title)) > 0,
+    ).limit(3).all()
+    if named:
+        rows = named
+    elif terms:
+        rows = ordered.filter(or_(*(
+            func.lower(column).contains(term.lower(), autoescape=True)
+            for term in terms for column in (EnglishNote.title, EnglishNote.keywords, NoteSection.body)
+        ))).limit(3).all()
+    else:
+        rows = ordered.limit(3).all()
+
+    entries = []
+    for note, body in rows:
+        body = body or ''
+        match = next((match for term in terms
+                      if (match := re.search(re.escape(term), body, re.IGNORECASE))), None)
+        if match:
+            start = max(0, match.start() - 160)
+            end = min(len(body), match.end() + 200)
+            context = ('…' if start else '') + body[start:end].strip() + ('…' if end < len(body) else '')
+            evidence = f'최신 본문 일치 구절\n{context}'
+        else:
+            evidence = '최신 본문에서 검색어와 일치하는 구절을 찾지 못했어요.\n' if terms and body else ''
+            evidence += excerpt(body, 450) if body else '조회할 수 있는 본문이 없어요.'
+        entries.append(f'• {note.title}\n/notes/{note.id}\n{evidence}')
+    return '영어 노트\n' + ('\n\n'.join(entries) or '일치하는 영어 노트가 없어요.')
+
+
 def lookup_answer(db, request):
-    term, historical, wants_notes, wants_words = request
+    term, historical, wants_notes, wants_words, question = request
     if historical and not term:
         return '이전 질문 조회 대상이 확인되지 않았습니다.'
     terms = list(dict.fromkeys([term, _ALIASES.get(term, term)])) if term else []
@@ -80,16 +123,7 @@ def lookup_answer(db, request):
         result.append('이전 질문\n' + ('\n'.join('• ' + item for item in items) or '일치하는 질문 기록이 없어요.'))
 
     if wants_notes:
-        notes = db.query(EnglishNote).filter(note_scope(db))
-        if term:
-            notes = notes.filter(or_(*(column.contains(value, autoescape=True)
-                                      for value in terms for column in (EnglishNote.title, EnglishNote.keywords))))
-        entries = []
-        for note in notes.order_by(EnglishNote.updated_at.desc(), EnglishNote.id.desc()).limit(3):
-            latest = db.query(NoteSection.body).filter_by(note_id=note.id).order_by(NoteSection.version.desc()).first()
-            body = excerpt(latest.body, 450) if latest else ''
-            entries.append(f'• {note.title}\n/notes/{note.id}' + (f'\n{body}' if body else ''))
-        result.append('영어 노트\n' + ('\n\n'.join(entries) or '일치하는 영어 노트가 없어요.'))
+        result.append(note_records(db, terms, question))
 
     if wants_words:
         words = db.query(Word)

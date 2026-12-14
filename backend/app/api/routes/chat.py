@@ -189,6 +189,8 @@ async def stream_answer(conversation_id, turn_id, messages, cached, lookup=None,
                     "기록 한두 개만 자연스럽게 언급한다. 빈 항목이나 관련 없는 기록은 나열하지 않는다. "
                     "이전 질문 기록과 단어장에 저장됐다는 사실은 구분한다. 확인 근거가 없으면 "
                     "찾지 못했다고 말하고, 검색 대상이 불명확하면 어떤 표현인지 짧게 되묻는다. "
+                    "노트에 특정 표현이 있는지 물으면 최신 본문 일치 구절을 인용한다. "
+                    "일치하는 구절이 없으면 그 사실을 말하고 예문을 지어내지 않는다. "
                     "관련 링크는 조회 결과에 실제 있는 경로만 독립된 줄에 쓸 수 있다.\n"
                     + json.dumps({"records": records}, ensure_ascii=False)
                 )},
