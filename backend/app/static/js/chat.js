@@ -17,18 +17,19 @@
     }
     updatePanelLocation();
     const historyTab = historyList.closest("details");
-    const mobileLayout = window.matchMedia("(max-width: 900px)");
+    const mobileLayout = window.matchMedia("(max-width: 900px) and (any-pointer: coarse)");
     if (mobileLayout.matches) historyTab.open = false;
 
     let historySwipe = null;
     document.addEventListener("touchstart", (event) => {
         historySwipe = null;
-        if (embedded || !mobileLayout.matches || historyTab.open || event.touches.length !== 1) return;
+        if (!mobileLayout.matches || historyTab.open || event.touches.length !== 1) return;
+        if (!event.target.closest(".chat-shell, .chat-rail")) return;
         if (event.target.closest("input, textarea, select, button, a, [contenteditable]")) return;
 
         const touch = event.touches[0];
-        // Leave room at the very edge for the browser's back gesture.
-        if (touch.clientX < 20 || touch.clientX > 76) return;
+        // Accept swipes starting anywhere in the left half of the chat.
+        if (touch.clientX > window.innerWidth / 2) return;
         historySwipe = { id: touch.identifier, x: touch.clientX, y: touch.clientY };
     }, { passive: true });
 
@@ -45,11 +46,12 @@
         if (!touch) return;
         const horizontal = touch.clientX - start.x;
         const vertical = Math.abs(touch.clientY - start.y);
-        if (horizontal < 64 || horizontal < vertical * 2) return;
+        if (horizontal < 48 || horizontal < vertical * 1.5) return;
 
         historyTab.open = true;
         const summary = historyTab.querySelector("summary");
-        if (summary.getBoundingClientRect().top < 0) summary.scrollIntoView({ block: "nearest" });
+        const top = summary.getBoundingClientRect().top;
+        if (top < 0 || top >= window.innerHeight) summary.scrollIntoView({ block: "nearest" });
     }, { passive: true });
 
     function resizeInput() {
