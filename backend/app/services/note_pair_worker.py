@@ -1,7 +1,7 @@
 """One durable question/answer job per claim. Old conversation worker is not run."""
 import asyncio,copy,hashlib,json,logging,re
 from datetime import datetime
-from sqlalchemy import or_, inspect
+from sqlalchemy import func, or_, inspect
 from sqlalchemy.orm import sessionmaker
 from backend.app.models.english_note import EnglishNote,NoteSection,NoteSource,NoteSourceLink
 from backend.app.models.note_auto import AutoTopic
@@ -9,6 +9,7 @@ from backend.app.models.note_pair_queue import NotePairJob,NotePairDocument,Note
 from backend.app.services.note_pair_queue import claim,owned,finish,fail,heartbeat,prior_job
 from backend.app.services import note_pair_editor as editor
 from backend.app.services.note_list_tags import saved_terms, study_search_tags
+from backend.app.services.note_scope import note_scope
 
 log=logging.getLogger(__name__)
 
@@ -67,6 +68,24 @@ def candidates(db,turn,previous):
     return [{'note_id':n.id,'title':n.title,'kind':n.kind,'subject':n.subject,'keywords':n.keywords}
         for n in list(combined.values())[:55]]
 
+def explicitly_referenced_note(db, question):
+    """Select a visible note by one link or an unambiguous full title."""
+    ids = set(re.findall(r"(?<![\w/])/notes/([1-9][0-9]{0,17})(?![\w/])", question))
+    visible = db.query(EnglishNote.id).filter(note_scope(db))
+    if ids:
+        if len(ids) != 1:
+            return None
+        row = visible.filter(EnglishNote.id == int(ids.pop())).first()
+        return row.id if row else None
+    if '노트' not in question:
+        return None
+    matches = visible.filter(
+        func.length(EnglishNote.title) >= 4,
+        func.instr(question.lower(), func.lower(EnglishNote.title)) > 0,
+    ).limit(2).all()
+    return matches[0].id if len(matches) == 1 else None
+
+
 def load_input(factory,job_id,token):
     with factory() as db:
         job,lane=owned(db,job_id,token)
@@ -84,6 +103,8 @@ def load_input(factory,job_id,token):
                 'note_id':p.note_id,'context_truncated':len(s.answer)>10000})
         options=candidates(db,turn,context)
         info={'channel':job.channel,'turn':turn,'context':context,'candidates':options,'old_result':copy.deepcopy(job.result or {})}
+        if job.channel in {'browser', 'chat'}:
+            info['explicit_note_id'] = explicitly_referenced_note(db, turn['question'])
         db.commit();return info
 
 _EARLIER_REFERENCE = re.compile(r'^\s*(?:(?:그럼|그러면|근데|그런데)[,\s]+)?(?:아까|앞에서|이전에)(?=\s|[,，])')
@@ -304,10 +325,12 @@ async def process(factory,job_id,token):
         target_id = original_candidate
         if browser:
             form_followup = data['channel'] == 'chat' and bool(_CHAT_FORM_FOLLOWUP.match(turn['question']))
-            target_id = browser_merge_target(
-                factory, job_id, token, turn['question'], original_candidate, previous_note_id,
-                route.followup or form_followup,
-            )
+            target_id = data.get('explicit_note_id')
+            if target_id is None:
+                target_id = browser_merge_target(
+                    factory, job_id, token, turn['question'], original_candidate, previous_note_id,
+                    route.followup or form_followup,
+                )
         document, version = snapshot_note(factory, target_id, route.title)
         confirmed = False
         form_confirmed = False
@@ -326,6 +349,7 @@ async def process(factory,job_id,token):
             merge_decision = {
                 'candidate_note_id': original_candidate,
                 'reviewed_note_id': target_id,
+                'explicit_note_id': data.get('explicit_note_id'),
                 'selected_note_id': target_id if confirmed else None,
                 'followup': route.followup,
                 'outcome': (

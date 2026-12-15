@@ -15,6 +15,7 @@ _HISTORY = re.compile(r'질문\s*(?:한\s*적|했었|했나|했어|했는지)|(?
 _CONTINUATION = re.compile(r'전체(?:에서|로)?|다른\s*(?:대화|채팅)|(?:여기|이\s*대화).*말고')
 _RECORDS = re.compile(r'단어장|(?:영어\s*)?노트|저장한\s*단어')
 _READ = re.compile(r'불러|보여|찾아|검색|있(?:어|나|었|는지|잖아|지|나요|습니까)|저장됐|저장했|정리해\s*둔|뭐\s*있')
+_NOTE_APPEND = re.compile(r"노트.*(?:에|에다)\s*(?:도\s*)?(?:이어서\s*|같이\s*)?(?:추가|덧붙|합쳐)|/notes/[0-9]+.*(?:추가|덧붙|합쳐)")
 _QUOTED = re.compile(r'[`"“]([^`"”\n]{1,80})[`"”]')
 _KOREAN_TARGET = re.compile(r'([가-힣]{2,30}?)(?:이라는|라는|이란|란)\s*(?:단어|표현|구문)')
 _ALIASES = {'토큰': 'token'}
@@ -45,6 +46,8 @@ def count_answer(db, request):
 
 
 def lookup_request(question, history):
+    if _NOTE_APPEND.search(question):
+        return None
     previous = next((item['content'] for item in reversed(history) if item['role'] == 'user'), '')
     if _CONTINUATION.search(question) and _HISTORY.search(previous):
         question = previous
