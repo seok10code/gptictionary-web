@@ -1181,3 +1181,25 @@ button:hover {
         .mobile-bottom-nav { transition: none; }
     }
 }
+
+@media (max-width: 900px) {
+    body > #sidebar.open {
+        position: fixed;
+        inset: 0 auto 0 0;
+        width: min(300px, 82vw) !important;
+        z-index: 100;
+        box-sizing: border-box;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        box-shadow: 12px 0 32px rgba(0, 0, 0, .45);
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        body > #sidebar.open { animation: mobile-sidebar-enter .2s ease-out; }
+    }
+
+    @keyframes mobile-sidebar-enter {
+        from { transform: translateX(-100%); }
+        to { transform: translateX(0); }
+    }
+}

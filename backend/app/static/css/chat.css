@@ -99,12 +99,6 @@ body:has(> .chat-rail) > .content { min-width: 0; }
     #chat-history-list { max-height: 32dvh; }
 }
 
-@media (max-width: 900px) and (any-pointer: coarse) {
-    .chat-shell,
-    .chat-messages,
-    .chat-rail { touch-action: pan-y pinch-zoom; }
-}
-
 .chat-panel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .chat-greeting { display: none; margin: 0 0 1.25rem; text-align: center; font-size: clamp(1.3rem, 4vw, 2rem); }
 .chat-welcome .chat-greeting { display: block; }

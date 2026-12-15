@@ -79,3 +79,44 @@ document.getElementById("sidebar").addEventListener("click", (event) => {
 
     mobile.addEventListener('change', () => setHidden(false, Math.max(0, window.scrollY)));
 })();
+
+(() => {
+    const sidebar = document.getElementById("sidebar");
+    let start = null;
+
+    document.addEventListener("touchstart", (event) => {
+        start = null;
+        if (!sidebarLayout.matches || event.touches.length !== 1) return;
+        if (event.target.closest("input, textarea, select, [contenteditable]")) return;
+
+        const touch = event.touches[0];
+        const open = sidebar.classList.contains("open");
+        if (!open && touch.clientX > window.innerWidth / 2) return;
+        start = { id: touch.identifier, x: touch.clientX, y: touch.clientY, open };
+    }, { passive: true });
+
+    document.addEventListener("touchmove", (event) => {
+        if (!start || event.touches.length !== 1) return;
+        const touch = event.touches[0];
+        const dx = touch.clientX - start.x;
+        const dy = Math.abs(touch.clientY - start.y);
+        if (dy > 14 && dy > Math.abs(dx)) start = null;
+        else if (event.cancelable && (start.open ? -dx : dx) > 14 && Math.abs(dx) > dy * 1.5) {
+            event.preventDefault();
+        }
+    }, { passive: false });
+
+    document.addEventListener("touchcancel", () => { start = null; }, { passive: true });
+    document.addEventListener("touchend", (event) => {
+        const swipe = start;
+        start = null;
+        if (!swipe || !sidebarLayout.matches || event.touches.length) return;
+        const touch = Array.from(event.changedTouches).find(item => item.identifier === swipe.id);
+        if (!touch) return;
+        const dx = touch.clientX - swipe.x;
+        const dy = Math.abs(touch.clientY - swipe.y);
+        if ((swipe.open ? -dx : dx) >= 48 && Math.abs(dx) > dy * 1.5) {
+            setSidebarPreference(!swipe.open);
+        }
+    }, { passive: true });
+})();
