@@ -17,7 +17,40 @@
     }
     updatePanelLocation();
     const historyTab = historyList.closest("details");
-    if (window.matchMedia("(max-width: 900px)").matches) historyTab.open = false;
+    const mobileLayout = window.matchMedia("(max-width: 900px)");
+    if (mobileLayout.matches) historyTab.open = false;
+
+    let historySwipe = null;
+    document.addEventListener("touchstart", (event) => {
+        historySwipe = null;
+        if (embedded || !mobileLayout.matches || historyTab.open || event.touches.length !== 1) return;
+        if (event.target.closest("input, textarea, select, button, a, [contenteditable]")) return;
+
+        const touch = event.touches[0];
+        // Leave room at the very edge for the browser's back gesture.
+        if (touch.clientX < 20 || touch.clientX > 76) return;
+        historySwipe = { id: touch.identifier, x: touch.clientX, y: touch.clientY };
+    }, { passive: true });
+
+    document.addEventListener("touchcancel", () => {
+        historySwipe = null;
+    }, { passive: true });
+
+    document.addEventListener("touchend", (event) => {
+        const start = historySwipe;
+        historySwipe = null;
+        if (!start || !mobileLayout.matches || event.touches.length) return;
+
+        const touch = Array.from(event.changedTouches).find((item) => item.identifier === start.id);
+        if (!touch) return;
+        const horizontal = touch.clientX - start.x;
+        const vertical = Math.abs(touch.clientY - start.y);
+        if (horizontal < 64 || horizontal < vertical * 2) return;
+
+        historyTab.open = true;
+        const summary = historyTab.querySelector("summary");
+        if (summary.getBoundingClientRect().top < 0) summary.scrollIntoView({ block: "nearest" });
+    }, { passive: true });
 
     function resizeInput() {
         input.style.height = "auto";
