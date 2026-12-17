@@ -286,7 +286,10 @@ async def process(factory,job_id,token):
         heartbeat(factory, job_id, token)
         word = metadata.vocabulary
         quote = metadata.vocabulary_quote
-        decision = mobile_word_decision(word, quote, answer)
+        decision = (
+            mobile_word_decision(word, quote, answer)
+            if metadata.destination == 'word' else 'not_applicable'
+        )
         mobile_decision = {
             'vocabulary': word[:100] if word else None,
             'vocabulary_quote': quote[:100] if quote else None,
@@ -299,7 +302,7 @@ async def process(factory,job_id,token):
                 requested_usage='', question_quote='')
             await process_word(factory, job_id, token, turn, data['old_result'], words=[entry], mobile_decision=mobile_decision)
             return
-        if metadata.destination != 'note' or word or quote:
+        if metadata.destination != 'note':
             with factory() as db:
                 job, lane = owned(db, job_id, token)
                 finish(db, job, lane, 'review_required', {'mobile_decision': mobile_decision})

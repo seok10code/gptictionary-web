@@ -381,6 +381,24 @@ def receive_mobile_answer(
                 raise
             duplicate = True
 
+    if duplicate and job.status == "review_required" and job.note_id is None:
+        # Older workers sent valid note decisions to review if the model supplied
+        # vocabulary fields. Requeue only that case, using the original source.
+        decision = (job.result or {}).get("mobile_decision") or {}
+        if decision.get("destination") == "note" and (
+            decision.get("vocabulary") or decision.get("vocabulary_quote")
+        ):
+            updated = db.query(NotePairJob).filter(
+                NotePairJob.id == job.id, NotePairJob.channel == "mobile",
+                NotePairJob.status == "review_required", NotePairJob.note_id.is_(None),
+            ).update({
+                "status": "waiting", "attempts": 0, "error": None,
+                "available_at": datetime.utcnow(), "result": {},
+            }, synchronize_session=False)
+            if updated:
+                db.commit()
+                db.refresh(job)
+
     return {
         "accepted": True, "job_id": job.id, "status": job.status,
         "note_id": job.note_id, "duplicate": duplicate,

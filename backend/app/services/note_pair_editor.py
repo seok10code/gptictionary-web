@@ -210,6 +210,18 @@ def grammar_question_metadata(turn):
     return '기타 문법', None
 
 
+def answer_teaches_structure(answer):
+    # Require explicit teaching of both construction and tense. Examples or
+    # a definition alone do not override the direct vocabulary route.
+    headings = re.findall(
+        r"(?m)^\s*(?:#{1,6}\s+|\d+[.)]\s+)(?:\*\*)?([^\r\n]+)", answer
+    )
+    structure = any(re.match(r"(?:문장|표현|구문)\s*구조", heading) for heading in headings)
+    tense = any(re.match(r"(?:시제별|시제\s*(?:비교|차이)|(?:현재|과거|미래).{0,16}비교)", heading)
+                for heading in headings)
+    return structure and tense
+
+
 def route_pair(turn,previous,candidates):
     # Admission already happened question-only before the answer was uploaded.
     # This stage routes an admitted Q/A into a word entry or a note.
@@ -222,14 +234,21 @@ def route_pair(turn,previous,candidates):
 
     from backend.app.services.note_question_intent import translation_target, explicit_target, literal_request_target, request_kind
 
-    if translation_target(turn) or request_kind(turn, literal_request_target(turn['question'])) == 'lexical':
+    target = literal_request_target(turn['question'])
+    structured_expression = bool(target and len(target.split()) > 1 and answer_teaches_structure(turn['answer']))
+    if not structured_expression and (translation_target(turn) or request_kind(turn, target) == 'lexical'):
         return Route(
             route='word', note_id=None, followup=False, kind='expression',
             title='단어 뜻', subject='', keywords=[], reason='현재 질문에서 단어 뜻을 직접 요청함',
         )
 
     candidates=[n for n in candidates if compatible_topic(turn['question'],n['title'])]
-    parsed=ask(route_schema(candidates),ROUTE_PROMPT,{'incoming':turn,'previous_context':previous,'existing_notes':candidates})
+    schema = route_schema(candidates)
+    prompt = ROUTE_PROMPT
+    if structured_expression:
+        schema = create_model('StructuredExpressionRoute', __base__=schema, route=(Literal['note'], ...))
+        prompt += '\n답변이 표현의 구조와 시제별 차이를 가르치므로 표현 전체를 대상으로 노트를 작성한다.'
+    parsed=ask(schema,prompt,{'incoming':turn,'previous_context':previous,'existing_notes':candidates})
     result=Route.model_validate(parsed.model_dump(mode='json'))
     if result.route == 'word':
         if request_kind(turn, explicit_target(turn)) != 'lexical':
