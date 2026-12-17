@@ -65,6 +65,15 @@
 
             <div class="word-library-meta">
                 <span>뜻 {{ word.senses | length }}개</span>
+                <form method="post" action="/words/{{ word.id }}/delete"
+                      onsubmit="return confirm('이 항목의 모든 뜻과 퀴즈·복습 기록을 삭제할까요?');">
+                    <input type="hidden" name="csrf" value="{{ delete_csrf }}">
+                    <input type="hidden" name="page" value="{{ page }}">
+                    <input type="hidden" name="keyword" value="{{ keyword }}">
+                    <input type="hidden" name="sort" value="{{ sort }}">
+                    <button type="submit" class="word-library-delete"
+                            aria-label="{{ word.vocabulary }} 삭제">삭제</button>
+                </form>
             </div>
         </div>
 
@@ -228,6 +237,17 @@
 .word-library-pronunciation {
     margin: 7px 0 0;
     opacity: 0.72;
+}
+
+.word-library-delete {
+    margin-top: .4rem;
+    padding: .35rem .65rem;
+    border: 1px solid #79494f;
+    border-radius: 6px;
+    background: transparent;
+    color: #ffaeb7;
+    font: inherit;
+    cursor: pointer;
 }
 
 .word-library-meta {
