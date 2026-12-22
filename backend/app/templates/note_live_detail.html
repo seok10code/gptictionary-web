@@ -5,6 +5,18 @@
 <a class="nd-back" href="/notes">← 영어 노트</a>
 <article>
 <header class="nd-header"><p class="nd-category">{{ kinds.get(note.kind,note.kind) }}{% if note.subject %} · {{ note.subject }}{% endif %}</p><h1>{{ document.title if document and document.title else note.title }}</h1></header>
+{% if original_turns %}
+<div class="nd-body">
+{% for turn in original_turns %}
+<section class="nd-section nd-paragraph">
+{% if turn.question %}<h2>{{ turn.question }}</h2>{% endif %}
+{{ turn.answer|note_document_text }}
+</section>
+{% endfor %}
+</div>
+<details class="nd-originals">
+<summary>정리된 노트</summary>
+{% endif %}
 {% if document and document.sections %}
 {% if document.summary %}<div class="nd-overview">{{ document.summary|note_document_text }}</div>{% endif %}
 {% if document.sections|length > 3 %}<nav class="nd-toc" aria-label="목차">{% for section in document.sections %}<a href="#section-{{ loop.index }}">{{ section.heading }}</a>{% endfor %}</nav>{% endif %}
@@ -19,6 +31,7 @@
 {% endfor %}
 </section>{% endfor %}</div>
 {% else %}{% for section in sections %}<section class="nd-section nd-paragraph">{{ section.body|note_document_text }}</section>{% endfor %}{% endif %}
+{% if original_turns %}</details>{% endif %}
 </article>
 {% if answer_images %}
 <section class="nd-section" data-note-images>

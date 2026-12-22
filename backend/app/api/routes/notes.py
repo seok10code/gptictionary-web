@@ -287,6 +287,20 @@ def analyze_source(source_id: int, request: Request, csrf: str = Form(...), db: 
     return RedirectResponse("/notes/import", 303)
 
 
+def distinct_note_turns(turns):
+    """Keep the full first copy of each question and answer."""
+    seen = set()
+    for turn in turns:
+        answer = turn['answer'].replace('\r\n', '\n').strip()
+        if not answer:
+            continue
+        question = ' '.join(turn['question'].split())
+        key = (question, answer)
+        if key not in seen:
+            seen.add(key)
+            yield turn
+
+
 @router.get("/notes/{note_id:int}")
 def note_detail(note_id: int, request: Request, page: int = Query(1, ge=1, le=100000), db: Session = Depends(get_db)):
     token(request)
@@ -315,12 +329,14 @@ def note_detail(note_id: int, request: Request, page: int = Query(1, ge=1, le=10
             NoteSourceLink.note_id == note_id).order_by(NoteSource.id.desc()).limit(20).all()
     study = study_view(binding, current_section)
     turns = topic_turns(db,binding) if binding else []
-    if not binding:
+    pair_doc=db.get(NotePairDocument,note_id)
+    if not binding or pair_doc:
         legacy_sources=db.query(NoteSource).join(NoteSourceLink,NoteSourceLink.source_id==NoteSource.id).filter(
             NoteSourceLink.note_id==note_id).order_by(NoteSource.created_at,NoteSource.id).all()
         turns=[{'source_id':source.id,'question':source.question,'answer':source.answer} for source in legacy_sources]
-    document=article_view(turns,(binding.data or {}).get('document') if binding else None) if turns else None
-    pair_doc=db.get(NotePairDocument,note_id)
+    document = None
+    if turns and not pair_doc:
+        document = article_view(turns, (binding.data or {}).get('document') if binding else None)
     if pair_doc:
         from backend.app.services.note_editorial_view import editorial_view
         document=editorial_view(pair_doc.document,[])
@@ -344,6 +360,7 @@ def note_detail(note_id: int, request: Request, page: int = Query(1, ge=1, le=10
         "history": [section for section in sections[:20] if not current_section or section.id != current_section.id],
         "ready": ready, "managed": managed, "conversation": conversation,
         "study": study, "reading": reading_view(study), "document":document,
+        "original_turns": list(distinct_note_turns(turns)),
         "kinds": KINDS, "page": page, "has_more": len(sections)>20,
     })
 
