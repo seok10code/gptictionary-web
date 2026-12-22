@@ -9,8 +9,8 @@
 <div class="nd-body">
 {% for turn in original_turns %}
 <section class="nd-section nd-paragraph">
-{% if turn.question %}<h2>{{ turn.question }}</h2>{% endif %}
-{{ turn.answer|note_document_text }}
+{% if turn.question %}<p class="nd-subtitle"><strong>질문</strong> · {{ turn.question }}</p>{% endif %}
+{{ turn.answer|note_original_text }}
 </section>
 {% endfor %}
 </div>

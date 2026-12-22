@@ -24,13 +24,14 @@ from backend.app.models.note_pair_queue import NotePairDocument,NotePairJob
 from backend.app.services.note_auto_ingest import request_retry, conversation_key
 from backend.app.services.note_study import display_text, study_view
 from backend.app.services.note_reading import reading_view, reading_preview, rich_text
-from backend.app.services.note_document import topic_turns,article_view,document_text,document_preview,DOCUMENT_VERSION
+from backend.app.services.note_document import topic_turns,article_view,document_text,document_preview,DOCUMENT_VERSION,restore_flattened_note_tables
 
 router = APIRouter()
 templates = Jinja2Templates(directory=str(Path(__file__).resolve().parents[2] / "templates"))
 templates.env.filters["note_text"] = display_text
 templates.env.filters["note_rich_text"] = rich_text
 templates.env.filters["note_document_text"] = document_text
+templates.env.filters["note_original_text"] = lambda answer: document_text(restore_flattened_note_tables(answer))
 
 
 def token(request):

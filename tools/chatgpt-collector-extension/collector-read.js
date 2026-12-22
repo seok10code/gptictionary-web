@@ -1,4 +1,28 @@
 function readConversation() {
+    function assistantText(element) {
+        let text = element.innerText ?? element.textContent ?? '';
+        let offset = 0;
+        for (const table of element.querySelectorAll('table')) {
+            const rendered = table.innerText.trim();
+            const rows = Array.from(table.rows, row => Array.from(row.cells, cell =>
+                cell.innerText.trim().replace(/\s+/g, ' ').replace(/\|/g, '\\|')
+            ));
+            const width = rows[0]?.length ?? 0;
+            if (!rendered || !table.tHead || width < 2 || rows.length < 2
+                || rows.some(row => row.length !== width)
+                || Array.from(table.rows).some(row =>
+                    Array.from(row.cells).some(cell => cell.colSpan !== 1 || cell.rowSpan !== 1)
+                )) continue;
+            const position = text.indexOf(rendered, offset);
+            if (position < 0) continue;
+            rows.splice(1, 0, Array(width).fill('---'));
+            const markdown = '\n\n' + rows.map(row => '| ' + row.join(' | ') + ' |').join('\n') + '\n\n';
+            text = text.slice(0, position) + markdown + text.slice(position + rendered.length);
+            offset = position + markdown.length;
+        }
+        return text.trim();
+    }
+
     const expectedConversationId =
         location.pathname.match(/\/c\/([^/]+)/)?.[1];
 
@@ -149,9 +173,9 @@ function readConversation() {
             ? 'user-message-bubble'
             : 'assistant-message';
 
-        const text = (
-            element.innerText ?? element.textContent ?? ''
-        ).trim();
+        const text = isUser
+            ? (element.innerText ?? element.textContent ?? '').trim()
+            : assistantText(element);
 
         const images = isUser ? [] : answerImages(element);
         if (!text && !isUser && !images.length) continue;
@@ -208,9 +232,9 @@ function readConversation() {
                 )?.getAttribute('data-message-id') || null,
                 role: element.getAttribute('data-message-author-role'),
                 images: answerImages(element),
-                text: (
-                    body.innerText ?? body.textContent ?? ''
-                ).trim()
+                text: element.getAttribute('data-message-author-role') === 'assistant'
+                    ? assistantText(body)
+                    : (body.innerText ?? body.textContent ?? '').trim()
             };
         }).filter(message => message.role === "user" || message.text || message.images.length);
     }

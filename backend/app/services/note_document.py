@@ -160,6 +160,49 @@ def _source_prose(lines):
     return Markup('<div style="white-space:pre-wrap;overflow-wrap:anywhere">{}</div>').format(''.join(lines))
 
 
+_FLATTENED_NOTE_TABLES = {
+    ('동사원형', '과거형', '현재분사(-ing)', '과거분사(p.p.)'):
+        (r"[A-Za-z-]+",) * 4,
+    ('현재분사(-ing)', '과거분사(p.p.)'):
+        (r"[A-Za-z][A-Za-z '\-]+\s+\([^()]+\)",) * 2,
+    ('문장', '시제', '해석'):
+        (r"[A-Za-z].*[.!?]", r"(?:현재|과거|미래)\s*(?:진행|완료|완료진행)", r"[가-힣].*"),
+    ('문장', '역할', '해석'):
+        (r"[A-Za-z].*[.!?]", r"(?:동명사|현재분사|과거분사)(?:\s*\([^()]+\))?", r"[가-힣].*"),
+}
+
+
+def restore_flattened_note_tables(value):
+    """Recover only known headers followed by at least two complete, typed rows."""
+    lines = value.splitlines()
+    content = [(i, line.strip()) for i, line in enumerate(lines) if line.strip()]
+    replacements = []
+    cursor = 0
+    while cursor < len(content):
+        for headers, patterns in _FLATTENED_NOTE_TABLES.items():
+            width = len(headers)
+            if tuple(cell for _, cell in content[cursor:cursor + width]) != headers:
+                continue
+            end = cursor + width
+            rows = []
+            while len(cells := content[end:end + width]) == width:
+                row = [cell for _, cell in cells]
+                if not all(re.fullmatch(pattern, cell.replace('**', '')) for pattern, cell in zip(patterns, row)):
+                    break
+                rows.append(row)
+                end += width
+            if len(rows) >= 2:
+                table = ['| ' + ' | '.join(cell.replace('|', r'\|') for cell in row) + ' |'
+                         for row in [headers, ['---'] * width, *rows]]
+                replacements.append((content[cursor][0], content[end - 1][0] + 1, table))
+                cursor = end - 1
+            break
+        cursor += 1
+    for start, end, table in reversed(replacements):
+        lines[start:end] = ['', *table, '']
+    return '\n'.join(lines)
+
+
 def document_text(value):
     """Escaped prose, lists, and explicit English/translation pairs."""
     if isinstance(value,dict) and value.get('kind') in {'table','examples','source_examples'}:
